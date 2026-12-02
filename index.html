@@ -1,0 +1,4499 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LHPIC Puzzle Solver</title>
+
+  <!-- Google Fonts: Be Vietnam Pro & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              abyss: '#0B192E',
+              matte: '#102442',
+              deep: '#132744',
+              primary: '#1B365D',
+              elevated: '#224270'
+            },
+            cobalt: {
+              DEFAULT: '#005A9C',
+              hover: '#006BB8',
+              bright: '#0077CC'
+            },
+            cyan: {
+              sky: '#60C1E5',
+              ice: '#A0E0EF',
+              frost: '#D8F3FC'
+            },
+            ivory: '#F0F8FF',
+            amber: {
+              earth: '#D99B52'
+            }
+          },
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons (Single Uniform Icon Set) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tone.js for Procedural Web Audio Sound Effects (No External Audio URLs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #142B4D;
+      --bg-abyss: #0B192E;
+      --bg-surface: #005A9C;
+      --accent-sky: #60C1E5;
+      --accent-frost: #D8F3FC;
+      --text-ice: #A0E0EF;
+      --text-ivory: #F0F8FF;
+      --border-hairline: rgba(216, 243, 252, 0.18);
+      --border-strong: rgba(255, 255, 255, 0.34);
+      --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-abyss);
+      color: var(--text-ivory);
+      font-family: "Be Vietnam Pro", system-ui, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       CONTINUOUS RIGHT-MOVING TECH BLUE & WHITE SQUARE GRID BACKGROUND
+       ========================================================================== */
+    .tech-bg-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 36%, #1E4478 0%, #142C50 56%, #0B192E 100%);
+      transition: background 480ms var(--ease-craft);
+    }
+
+    body.mode-create .tech-bg-stage {
+      background: radial-gradient(circle at 50% 36%, #164E6B 0%, #102F4F 56%, #091A2E 100%);
+    }
+
+    @keyframes techGridDriftRight {
+      0% {
+        transform: translate3d(-48px, 0, 0);
+      }
+      100% {
+        transform: translate3d(0px, 0, 0);
+      }
+    }
+
+    .tech-grid-primary {
+      position: absolute;
+      inset: -48px;
+      background-image:
+        linear-gradient(to right, rgba(216, 243, 252, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(216, 243, 252, 0.12) 1px, transparent 1px);
+      background-size: 48px 48px;
+      animation: techGridDriftRight 3.6s linear infinite;
+      will-change: transform;
+    }
+
+    .tech-grid-micro {
+      position: absolute;
+      inset: -48px;
+      background-image:
+        linear-gradient(to right, rgba(96, 193, 229, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(96, 193, 229, 0.05) 1px, transparent 1px);
+      background-size: 12px 12px;
+      animation: techGridDriftRight 3.6s linear infinite;
+      will-change: transform;
+    }
+
+    .tech-grid-nodes {
+      position: absolute;
+      inset: -48px;
+      background-image: radial-gradient(circle, rgba(255, 255, 255, 0.28) 1.25px, transparent 1.25px);
+      background-size: 48px 48px;
+      animation: techGridDriftRight 3.6s linear infinite;
+      will-change: transform;
+    }
+
+    .tech-grid-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 45%, transparent 32%, rgba(9, 21, 39, 0.65) 100%),
+        linear-gradient(to bottom, rgba(9, 21, 39, 0.45) 0%, transparent 18%, transparent 82%, rgba(9, 21, 39, 0.65) 100%);
+    }
+
+    /* Hairline borders */
+    .hairline-border {
+      border: 1px solid var(--border-hairline);
+    }
+
+    .hairline-border-strong {
+      border: 1px solid var(--border-strong);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B192E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #005A9C;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #60C1E5;
+    }
+
+    /* Smooth Craft Transitions */
+    .craft-transition {
+      transition:
+        background-color 180ms var(--ease-craft),
+        border-color 180ms var(--ease-craft),
+        color 180ms var(--ease-craft),
+        transform 220ms var(--ease-craft),
+        opacity 200ms var(--ease-craft);
+    }
+
+    /* Entrance Stagger Animation */
+    @keyframes panelEnterUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-panel-enter {
+      animation: panelEnterUp 360ms var(--ease-craft) both;
+      animation-delay: var(--enter-delay, 0ms);
+    }
+
+    /* Specular Shimmer Sheen */
+    .shimmer-sheen {
+      position: relative;
+      overflow: hidden;
+    }
+    .shimmer-sheen::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -130%;
+      width: 75%;
+      height: 100%;
+      background: linear-gradient(
+        105deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.24) 48%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      transform: skewX(-20deg);
+      pointer-events: none;
+      animation: specularSweep 5.5s var(--ease-craft) infinite;
+    }
+    @keyframes specularSweep {
+      0%, 58% {
+        left: -130%;
+      }
+      100% {
+        left: 165%;
+      }
+    }
+
+    /* ==========================================================================
+       RADIAL PIE/DONUT WHEEL MENU & PRECISION VERNIER RINGS
+       ========================================================================== */
+    @keyframes vernierRotateCW {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes vernierRotateCCW {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    .vernier-ring-spin {
+      transform-origin: 220px 220px;
+      animation: vernierRotateCW 88s linear infinite;
+    }
+    .vernier-ring-reverse {
+      transform-origin: 220px 220px;
+      animation: vernierRotateCCW 64s linear infinite;
+    }
+
+    @keyframes sectorEntry {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: var(--sector-translate, translate(0px, 0px));
+      }
+    }
+
+    .wheel-sector {
+      cursor: pointer;
+      transform-origin: 220px 220px;
+      transform: var(--sector-translate, translate(0px, 0px));
+      animation: sectorEntry 420ms var(--ease-craft) backwards;
+      animation-delay: var(--stagger, 0ms);
+      transition: transform 240ms var(--ease-spring), opacity 220ms var(--ease-craft);
+    }
+    .wheel-sector .sector-path {
+      fill: rgba(13, 30, 56, 0.92);
+      stroke: rgba(216, 243, 252, 0.24);
+      stroke-width: 1.1;
+      transition: fill 200ms var(--ease-craft), stroke 200ms var(--ease-craft), stroke-width 200ms var(--ease-craft);
+    }
+    .wheel-sector .sector-sheen {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms var(--ease-craft);
+    }
+    .wheel-sector .sector-icon,
+    .wheel-sector .sector-label {
+      fill: #F0F8FF;
+      color: #F0F8FF;
+      transition: fill 180ms var(--ease-craft), color 180ms var(--ease-craft);
+    }
+    .wheel-sector:hover .sector-path,
+    .wheel-sector.is-hovered .sector-path {
+      fill: #0066B2;
+      stroke: #FFFFFF;
+      stroke-width: 1.5;
+    }
+    .wheel-sector:hover .sector-sheen,
+    .wheel-sector.is-hovered .sector-sheen {
+      opacity: 1;
+    }
+    .wheel-sector.is-amber:hover .sector-path,
+    .wheel-sector.is-amber.is-hovered .sector-path {
+      fill: #D99B52;
+      stroke: #FFFFFF;
+    }
+    .wheel-sector.is-amber:hover .sector-icon,
+    .wheel-sector.is-amber.is-hovered .sector-icon,
+    .wheel-sector.is-amber:hover .sector-label,
+    .wheel-sector.is-amber.is-hovered .sector-label {
+      fill: #0B192E;
+      color: #0B192E;
+    }
+
+    body.mode-create .wheel-sector:hover .sector-path,
+    body.mode-create .wheel-sector.is-hovered .sector-path {
+      fill: #0E7490;
+      stroke: #FFFFFF;
+    }
+
+    @keyframes hubIconSwap {
+      from {
+        opacity: 0;
+        transform: translate(211px, 199px) scale(0.85);
+      }
+      to {
+        opacity: 1;
+        transform: translate(211px, 195px) scale(1);
+      }
+    }
+    .hub-icon-animate {
+      animation: hubIconSwap 200ms var(--ease-craft) forwards;
+    }
+
+    /* ==========================================================================
+       SHIFT-ARMED CORE & CINEMATIC 7-COLOR ENERGY CONVERGENCE SWAP
+       ========================================================================== */
+    .hub-shift-ring {
+      opacity: 0;
+      transform-origin: 220px 220px;
+      transform: scale(0.92);
+      transition: opacity 200ms var(--ease-craft), transform 240ms var(--ease-spring);
+      pointer-events: none;
+    }
+    #radial-center-hub.is-shift-armed .hub-shift-ring {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #radial-center-hub.is-shift-armed #hub-core-bg {
+      fill: #005A9C;
+      stroke: #FFFFFF;
+      stroke-width: 2;
+    }
+
+    /* Cinematic Mode Swap States */
+    #radial-wheel-svg.is-swapping .wheel-sector {
+      animation: none !important;
+      transition:
+        transform 380ms cubic-bezier(0.34, 1.36, 0.64, 1),
+        opacity 320ms var(--ease-craft);
+    }
+    #radial-wheel-svg.is-swapping .wheel-sector .sector-path {
+      transition:
+        fill 220ms var(--ease-craft),
+        stroke 220ms var(--ease-craft),
+        stroke-width 220ms var(--ease-craft);
+    }
+    #radial-wheel-svg.is-swapping.phase-ignite .wheel-sector.is-lit .sector-path {
+      fill: var(--ignite-color, #60C1E5);
+      stroke: #FFFFFF;
+      stroke-width: 1.8;
+    }
+    #radial-wheel-svg.is-swapping.phase-ignite .wheel-sector.is-lit .sector-icon,
+    #radial-wheel-svg.is-swapping.phase-ignite .wheel-sector.is-lit .sector-label {
+      fill: #FFFFFF;
+      color: #FFFFFF;
+    }
+    #radial-wheel-svg.is-swapping.phase-neon .wheel-sector .sector-path {
+      fill: #D8F9FF;
+      stroke: #FFFFFF;
+      stroke-width: 2.2;
+      filter: url(#neonEnergyFilter);
+    }
+    #radial-wheel-svg.is-swapping.phase-neon .wheel-sector .sector-icon,
+    #radial-wheel-svg.is-swapping.phase-neon .wheel-sector .sector-label {
+      fill: #0B192E;
+      color: #0B192E;
+    }
+    #radial-wheel-svg.is-swapping.phase-converge .wheel-sector {
+      transform: var(--converge-translate, translate(0px, 0px)) scale(0.14);
+      opacity: 0;
+      transition:
+        transform 360ms cubic-bezier(0.55, 0.06, 0.68, 0.19),
+        opacity 300ms ease-in;
+    }
+    #radial-wheel-svg.is-swapping.phase-converge .wheel-sector .sector-path {
+      fill: #FFFFFF;
+      stroke: #FFFFFF;
+      filter: url(#neonEnergyFilter);
+    }
+
+    #hub-core-bg {
+      transform-origin: 220px 220px;
+      transition: fill 220ms var(--ease-craft), stroke 220ms var(--ease-craft), transform 280ms var(--ease-spring);
+    }
+    #radial-wheel-svg.is-swapping.phase-core-flash #hub-core-bg {
+      fill: #FFFFFF;
+      stroke: #D8F9FF;
+      stroke-width: 3;
+      transform: scale(1.14);
+      filter: url(#neonEnergyFilter);
+    }
+    #radial-wheel-svg.is-swapping.phase-core-flash #hub-title-text,
+    #radial-wheel-svg.is-swapping.phase-core-flash #hub-sub-text {
+      fill: #0B192E;
+    }
+
+    @keyframes energyShockwave {
+      0% {
+        r: 56;
+        opacity: 0.95;
+        stroke-width: 3;
+      }
+      100% {
+        r: 215;
+        opacity: 0;
+        stroke-width: 0.5;
+      }
+    }
+    .energy-shockwave-ring {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .energy-shockwave-ring.is-firing {
+      animation: energyShockwave 560ms var(--ease-craft) forwards;
+    }
+
+    .energy-tendril {
+      stroke: #E0FAFF;
+      stroke-width: 1.6;
+      stroke-dasharray: 140;
+      stroke-dashoffset: 140;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-craft), stroke-dashoffset 320ms var(--ease-craft);
+    }
+    #radial-wheel-svg.is-swapping.phase-neon .energy-tendril,
+    #radial-wheel-svg.is-swapping.phase-converge .energy-tendril {
+      opacity: 0.9;
+      stroke-dashoffset: 0;
+    }
+
+    /* Kakuro Diagonal Clue Cell */
+    .kakuro-clue-cell {
+      background:
+        linear-gradient(
+          to top right,
+          transparent calc(50% - 0.75px),
+          rgba(216, 243, 252, 0.42) calc(50% - 0.25px),
+          rgba(216, 243, 252, 0.42) calc(50% + 0.25px),
+          transparent calc(50% + 0.75px)
+        ),
+        #0B192E;
+    }
+
+    /* Solved Cell Cascade Reveal */
+    @keyframes cellSolveReveal {
+      from {
+        opacity: 0;
+        transform: scale(0.84);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .cell-solve-reveal {
+      animation: cellSolveReveal 240ms var(--ease-craft) backwards;
+      animation-delay: var(--cell-delay, 0ms);
+    }
+
+    /* Smooth Collapsible Drawer */
+    .drawer-grid {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 260ms var(--ease-craft);
+    }
+    .drawer-grid.is-open {
+      grid-template-rows: 1fr;
+    }
+    .drawer-inner {
+      overflow: hidden;
+    }
+
+    /* Smooth Modal & Popover Transitions */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-craft);
+    }
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-panel {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+      transition: transform 240ms var(--ease-craft), opacity 200ms var(--ease-craft);
+    }
+    .modal-backdrop.is-open .modal-panel {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Tower of Hanoi Disk Physical Lift / Drop Motion */
+    .hanoi-disk {
+      transition:
+        transform 320ms var(--ease-craft),
+        background-color 180ms var(--ease-craft),
+        border-color 180ms var(--ease-craft);
+    }
+    .hanoi-disk.is-lifted {
+      transform: translateY(-24px);
+    }
+
+    /* Single Bottom-Right Watermark */
+    .corner-watermark {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      z-index: 45;
+      pointer-events: none;
+      user-select: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(240, 248, 255, 0.72);
+      background: rgba(11, 25, 46, 0.85);
+      border: 1px solid rgba(216, 243, 252, 0.24);
+      padding: 4px 10px;
+      border-radius: 6px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Number input spinner removal */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="selection:bg-cyan-sky selection:text-navy-abyss">
+
+  <!-- Continuous Right-Moving Blue & White Tech Grid Background -->
+  <div class="tech-bg-stage" aria-hidden="true">
+    <div class="tech-grid-micro"></div>
+    <div class="tech-grid-primary"></div>
+    <div class="tech-grid-nodes"></div>
+    <div class="tech-grid-vignette"></div>
+  </div>
+
+  <!-- Single Watermark in Bottom-Right Corner -->
+  <div class="corner-watermark shimmer-sheen">Build By HTr</div>
+
+  <!-- Top Utility Chrome -->
+  <header class="sticky top-0 z-30 bg-navy-abyss/85 backdrop-blur-md border-b border-[rgba(216,243,252,0.16)]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Left: Brand & Active Workspace Navigation -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btn-back-home" onclick="navigateTo('home')" class="hidden craft-transition items-center gap-1.5 px-3 py-1.5 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-white text-sm font-medium hairline-border">
+          <i data-lucide="arrow-left" class="w-[18px] h-[18px] text-cyan-sky"></i>
+          <span>Back</span>
+        </button>
+
+        <button onclick="navigateTo('home')" class="flex items-center gap-2.5 text-left group">
+          <div class="w-8 h-8 rounded-lg bg-cobalt/40 group-hover:bg-cobalt/70 craft-transition border border-cyan-sky/50 flex items-center justify-center">
+            <i data-lucide="grid-3x3" class="w-[18px] h-[18px] text-white"></i>
+          </div>
+          <div>
+            <div class="text-sm font-medium tracking-tight text-white leading-none">LHPIC Puzzle Solver</div>
+            <div class="text-[11px] text-cyan-ice font-mono mt-0.5 leading-none">Algorithmic Workbench</div>
+          </div>
+        </button>
+
+        <!-- Compact Radial Quick-Switcher Trigger (Visible inside puzzle modes) -->
+        <div id="quick-wheel-wrapper" class="hidden relative ml-1 sm:ml-2">
+          <button id="btn-quick-wheel" onclick="toggleQuickSwitcher()" title="Chuyển nhanh chế độ bài toán" class="craft-transition flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-cyan-frost hover:text-white text-xs font-medium hairline-border">
+            <i data-lucide="compass" class="w-[18px] h-[18px] text-cyan-sky"></i>
+            <span id="current-mode-badge" class="hidden sm:inline">Shikaku</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80"></i>
+          </button>
+
+          <!-- Compact Radial Quick Switcher Popover -->
+          <div id="quick-wheel-popover" class="hidden absolute left-0 mt-2 w-60 rounded-xl bg-navy-abyss/95 backdrop-blur-md hairline-border-strong p-2 z-40">
+            <div class="text-[11px] font-mono text-cyan-ice px-2.5 py-1.5 border-b border-[rgba(216,243,252,0.14)] mb-1 flex items-center justify-between">
+              <span>Chuyển nhanh chế độ</span>
+              <span class="text-[10px] text-white/70">07</span>
+            </div>
+            <div id="quick-switcher-list" class="space-y-0.5"></div>
+      <!-- Right: Active AI Model Pill, Sound Toggle & Settings Trigger -->
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-navy-matte/90 hairline-border text-xs font-mono text-cyan-frost">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-cyan-sky"></span>
+          <span id="header-model-label">openai/gpt-oss-120b</span>
+        </div>
+
+        <button id="btn-sound-toggle" onclick="toggleSoundFx()" title="Bật / Tắt hiệu ứng âm thanh" class="craft-transition flex items-center justify-center p-2 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-cyan-sky hover:text-white hairline-border" aria-label="Bật hoặc tắt âm thanh">
+          <i id="sound-icon" data-lucide="volume-2" class="w-[18px] h-[18px]"></i>
+        </button>
+
+        <button onclick="SoundFX.click(); openSettingsModal()" class="craft-transition flex items-center gap-2 px-3 py-1.5 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-white text-sm font-medium hairline-border">
+          <i data-lucide="settings" class="w-[18px] h-[18px] text-cyan-sky"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- VIEW 1: HOME RADIAL WHEEL MENU -->
+    <section id="view-home" class="flex flex-col items-center justify-center min-h-[calc(100vh-140px)]">
+      <div class="animate-panel-enter text-center mb-4 sm:mb-6 max-w-xl" style="--enter-delay: 0ms;">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-abyss/85 hairline-border text-[11px] font-mono text-cyan-frost mb-2.5">
+          <span id="app-mode-dot" class="w-1.5 h-1.5 rounded-full bg-cyan-sky"></span>
+          <span id="app-mode-banner">LHPIC - All In One</span>
+        </div>
+        <h1 id="home-main-heading" class="text-xl sm:text-2xl font-medium text-white tracking-tight">Bộ giải bài toán tư duy &amp; thuật toán</h1>
+        <p id="home-sub-heading" class="text-sm text-cyan-ice mt-1">Chọn một bài toán trên vòng tròn điều hướng để bắt đầu.</p>
+      </div>
+
+      <!-- Concentric Radial Pie/Donut Menu -->
+      <div class="animate-panel-enter relative flex items-center justify-center w-full max-w-[444px] aspect-square select-none" style="--enter-delay: 70ms;">
+        <svg id="radial-wheel-svg" viewBox="0 0 440 440" class="w-full h-full overflow-visible">
+          <defs>
+            <linearGradient id="sectorSpecularGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+              <stop offset="48%" stop-color="#60C1E5" stop-opacity="0.10" />
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+            </linearGradient>
+            <filter id="neonEnergyFilter" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Slowly Rotating Outer Precision Vernier Scale Ring -->
+          <g id="vernier-scale-group" class="vernier-ring-spin"></g>
+
+          <!-- Counter-Rotating Inner Telemetry Tick Ring -->
+          <g id="vernier-inner-group" class="vernier-ring-reverse"></g>
+
+          <!-- Static Outer Crisp White-Cyan Hairline Guide -->
+          <circle cx="220" cy="220" r="203" fill="none" stroke="rgba(216, 243, 252, 0.22)" stroke-width="1" />
+          <circle cx="220" cy="220" r="62" fill="none" stroke="rgba(216, 243, 252, 0.20)" stroke-width="1" />
+
+          <!-- Energy Tendrils (Visible during Core Convergence Swap) -->
+          <g id="energy-tendrils-group"></g>
+
+          <!-- Sectors container injected by JS -->
+          <g id="radial-sectors-group"></g>
+
+          <!-- Core Release Shockwave Ring -->
+          <circle id="core-shockwave-ring" class="energy-shockwave-ring" cx="220" cy="220" r="56" fill="none" stroke="#FFFFFF" />
+
+          <!-- Center Hub -->
+          <g id="radial-center-hub" class="cursor-pointer group" onclick="handleHubClick(event)">
+            <circle class="hub-shift-ring" cx="220" cy="220" r="63" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="4 3" />
+            <circle id="hub-core-bg" cx="220" cy="220" r="57" fill="#0B192E" stroke="rgba(255, 255, 255, 0.45)" stroke-width="1.5" />
+            <circle cx="220" cy="220" r="49" fill="none" stroke="rgba(96, 193, 229, 0.34)" stroke-width="1" stroke-dasharray="2 2" />
+            <g id="hub-icon-slot" transform="translate(211, 195)" class="text-white"></g>
+            <text id="hub-title-text" x="220" y="226" text-anchor="middle" fill="#FFFFFF" font-family="Be Vietnam Pro, sans-serif" font-size="11.5" font-weight="500">Shikaku</text>
+            <text id="hub-sub-text" x="220" y="241" text-anchor="middle" fill="#A0E0EF" font-family="JetBrains Mono, monospace" font-size="9.5" letter-spacing="0.08em">LHPIC · 07</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Bottom Action Pill Indicator with Specular Shimmer -->
+      <div class="animate-panel-enter mt-3 sm:mt-4 flex flex-col items-center gap-3" style="--enter-delay: 140ms;">
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button id="radial-action-pill" onclick="SoundFX.click(); openHoveredPuzzle()" class="shimmer-sheen craft-transition px-6 py-2.5 rounded-full bg-[#0B192E]/95 hover:bg-cobalt hover:border-white text-white text-sm font-medium hairline-border-strong flex items-center gap-2.5 min-w-[216px] justify-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+            <span id="radial-pill-text">Mở Shikaku</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-cyan-sky"></i>
+          </button>
+        </div>
+
+        <!-- Accessible Keyboard / Mobile Quick Grid Fallback -->
+        <div class="flex flex-wrap items-center justify-center gap-1.5 mt-1 max-w-xl">
+          <button onclick="navigateTo('shikaku')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Shikaku</button>
+          <button onclick="navigateTo('kakuro')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Kakuro</button>
+          <button onclick="navigateTo('hanoi')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Tháp Hà Nội</button>
+          <button onclick="navigateTo('codebreaker')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Dò Mật Mã</button>
+          <button onclick="navigateTo('sudoku')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Sudoku</button>
+          <button onclick="navigateTo('lightsout')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Lights Out</button>
+          <button onclick="navigateTo('takuzu')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">LHPIC Khác</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PUZZLE WORKSPACE (2-COLUMN LAYOUT) -->
+    <section id="view-workspace" class="hidden">
+      <!-- Mode Header -->
+      <div id="workspace-header" class="animate-panel-enter mb-5 pb-4 border-b border-[rgba(216,243,252,0.18)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="--enter-delay: 0ms;">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="puzzle-title" class="text-xl font-medium text-white">Shikaku</h2>
+            <span id="workspace-mode-pill" class="px-2.5 py-0.5 rounded-full bg-cobalt/40 border border-cyan-sky/60 text-[11px] font-mono text-white">
+              Giải toán
+            </span>
+          </div>
+          <p id="puzzle-subtitle" class="text-sm text-cyan-ice mt-0.5">Chia toàn bộ bảng lưới thành các hình chữ nhật không chồng léo có diện tích bằng đúng con số bên trong.</p>
+        </div>
+        <div id="puzzle-status-chip" class="self-start sm:self-auto px-3 py-1 rounded-md bg-navy-abyss/90 hairline-border text-xs font-mono tabular-nums text-cyan-frost">
+          Sẵn sàng nhập đề
+        </div>
+      </div>
+
+      <!-- 2-Column Workspace Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left / Center Stage: Interactive Board (7 cols on lg) -->
+        <div id="workspace-board-card" class="animate-panel-enter lg:col-span-7 xl:col-span-8 bg-navy-matte/90 backdrop-blur-sm rounded-2xl hairline-border p-4 sm:p-6 flex flex-col items-center justify-center min-h-[420px] overflow-x-auto" style="--enter-delay: 60ms;">
+          <div id="board-stage" class="w-full flex flex-col items-center justify-center">
+            <!-- Dynamic Puzzle Board Rendered Here -->
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Controls, Rules & Collapsible AI Reasoning Drawer (5 cols on lg) -->
+        <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+          <!-- Parameter & Action Card -->
+          <div class="animate-panel-enter bg-navy-matte/90 backdrop-blur-sm rounded-xl hairline-border p-4 sm:p-5" style="--enter-delay: 110ms;">
+            <div class="text-xs font-medium text-cyan-frost mb-3">Thiết lập tham số &amp; điều khiển</div>
+
+            <!-- Dynamic Puzzle Parameters -->
+            <div id="puzzle-controls" class="space-y-3 mb-4">
+              <!-- Injected per puzzle -->
+            </div>
+
+            <!-- Action Buttons Row (Adapts between Solver Mode & Create/Practice Mode) -->
+            <div id="workspace-actions-row" class="grid grid-cols-3 gap-2 pt-3 border-t border-[rgba(216,243,252,0.16)]">
+              <button onclick="loadPuzzlePreset()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
+                <i data-lucide="file-spreadsheet" class="w-[18px] h-[18px] text-cyan-sky"></i>
+                <span>Đề mẫu</span>
+              </button>
+              <button onclick="resetCurrentPuzzle()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
+                <i data-lucide="rotate-ccw" class="w-[18px] h-[18px] text-cyan-sky"></i>
+                <span>Reset</span>
+              </button>
+              <button id="btn-solve" onclick="solveCurrentPuzzle()" class="shimmer-sheen craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs sm:text-sm font-medium border border-white/60">
+                <i data-lucide="play" class="w-[18px] h-[18px]"></i>
+                <span>Solve</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Collapsible AI Reasoning Drawer -->
+          <div class="animate-panel-enter bg-navy-matte/90 backdrop-blur-sm rounded-xl hairline-border overflow-hidden" style="--enter-delay: 155ms;">
+            <button onclick="SoundFX.click(); toggleReasoningDrawer()" class="craft-transition w-full px-4 py-3 flex items-center justify-between text-left hover:bg-cobalt/20">
+              <div class="flex items-center gap-2">
+                <i data-lucide="cpu" class="w-[18px] h-[18px] text-cyan-sky"></i>
+                <span class="text-sm font-medium text-white">Phân tích tư duy thuật toán</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="reasoning-source-tag" class="text-[11px] font-mono text-cyan-frost">Client Logic</span>
+                <i id="reasoning-chevron" data-lucide="chevron-down" class="w-[18px] h-[18px] text-cyan-sky craft-transition"></i>
+              </div>
+            </button>
+
+            <div id="reasoning-drawer-grid" class="drawer-grid">
+              <div class="drawer-inner">
+                <div class="px-4 pb-4 pt-2 border-t border-[rgba(216,243,252,0.16)] space-y-3">
+                  <div id="reasoning-content" class="text-xs leading-relaxed text-ivory/90 space-y-2">
+                    Nhấn <span class="font-mono text-cyan-sky">Solve</span> để giải bài toán bằng thuật toán kiểm chứng chính xác và xem phân tích từng bước tại đây.
+                  </div>
+
+                  <!-- Optional Structured JSON Payload Inspection -->
+                  <div class="pt-2 border-t border-[rgba(216,243,252,0.12)]">
+                    <button onclick="toggleJsonPayload()" class="text-[11px] font-mono text-cyan-sky hover:underline flex items-center gap-1">
+                      <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                      <span>Xem dữ liệu JSON gửi tới API</span>
+                    </button>
+                    <pre id="json-payload-preview" class="hidden mt-2 p-2.5 rounded-lg bg-navy-abyss hairline-border text-[11px] font-mono text-cyan-frost overflow-x-auto max-h-40"></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Rules Reference Card -->
+          <div class="animate-panel-enter bg-navy-abyss/85 backdrop-blur-sm rounded-xl hairline-border p-4" style="--enter-delay: 200ms;">
+            <div class="flex items-center gap-2 text-xs font-medium text-cyan-frost mb-2">
+              <i data-lucide="book-open" class="w-[18px] h-[18px] text-cyan-sky"></i>
+              <span>Tóm tắt luật chơi</span>
+            </div>
+            <ul id="puzzle-rules-list" class="text-xs text-cyan-ice/90 space-y-1.5 list-disc pl-4 leading-relaxed">
+              <!-- Injected per puzzle -->
+            </ul>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SETTINGS MODAL (API CONFIGURATION) -->
+  <div id="settings-modal" class="modal-backdrop fixed inset-0 z-50 bg-navy-abyss/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-lg rounded-2xl bg-navy-matte hairline-border-strong p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-[rgba(216,243,252,0.16)]">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-[18px] h-[18px] text-cyan-sky"></i>
+          <h3 class="text-base font-medium text-white">Cấu hình kết nối AI API</h3>
+        </div>
+        <button onclick="closeSettingsModal()" class="craft-transition p-1.5 rounded-lg hover:bg-navy-abyss text-cyan-frost hover:text-white">
+          <i data-lucide="x" class="w-[18px] h-[18px]"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4">
+        <!-- 1. Provider Selector (Groq, OpenAI, Custom Endpoint) -->
+        <div>
+          <label class="block text-xs font-medium text-cyan-frost mb-1.5">Nhà cung cấp (Provider)</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-provider="groq" onclick="selectApiProvider('groq')" class="provider-btn craft-transition px-3 py-2 rounded-lg text-xs font-medium hairline-border text-left">Groq</button>
+            <button type="button" data-provider="openai" onclick="selectApiProvider('openai')" class="provider-btn craft-transition px-3 py-2 rounded-lg text-xs font-medium hairline-border text-left">OpenAI</button>
+            <button type="button" data-provider="custom" onclick="selectApiProvider('custom')" class="provider-btn craft-transition px-3 py-2 rounded-lg text-xs font-medium hairline-border text-left">Custom Endpoint</button>
+          </div>
+        </div>
+
+        <!-- Custom Base URL -->
+        <div id="custom-url-field" class="hidden">
+          <label for="cfg-base-url" class="block text-xs font-medium text-cyan-frost mb-1.5">Base URL (tương thích OpenAI)</label>
+          <input id="cfg-base-url" type="text" placeholder="https://api.example.com/v1" class="craft-transition w-full px-3 py-2 rounded-lg bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono text-white placeholder-cyan-ice/40" />
+        </div>
+
+        <!-- 2. API Key -->
+        <div>
+          <label for="cfg-api-key" class="block text-xs font-medium text-cyan-frost mb-1.5">API Key</label>
+          <div class="relative flex items-center">
+            <input id="cfg-api-key" type="password" placeholder="Nhập khóa API (để trống nếu dùng bộ giải thuật toán nội bộ)" class="craft-transition w-full pl-3 pr-10 py-2 rounded-lg bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono text-white placeholder-cyan-ice/40" />
+            <button type="button" onclick="toggleApiKeyVisibility()" class="craft-transition absolute right-2 p-1 text-cyan-frost hover:text-white" title="Hiện/Ẩn API Key">
+              <i id="eye-icon" data-lucide="eye" class="w-[18px] h-[18px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Model Name & Presets -->
+        <div>
+          <label for="cfg-model" class="block text-xs font-medium text-cyan-frost mb-1.5">Tên Model</label>
+          <input id="cfg-model" type="text" placeholder="openai/gpt-oss-120b" class="craft-transition w-full px-3 py-2 rounded-lg bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono text-white placeholder-cyan-ice/40" />
+          <div id="model-presets-row" class="flex flex-wrap gap-1.5 mt-2">
+            <!-- Populated dynamically per provider -->
+          </div>
+          <p id="model-params-note" class="text-[11px] font-mono text-cyan-ice/80 mt-1.5"></p>
+        </div>
+
+        <!-- Connection Test Status -->
+        <div id="connection-test-banner" class="hidden px-3 py-2 rounded-lg bg-navy-abyss hairline-border text-xs font-mono text-cyan-frost"></div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-[rgba(216,243,252,0.16)]">
+          <button type="button" onclick="testApiConnection()" class="craft-transition flex items-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs font-medium hairline-border">
+            <i data-lucide="activity" class="w-[18px] h-[18px] text-cyan-sky"></i>
+            <span>Kiểm tra kết nối</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSettingsModal()" class="craft-transition px-3.5 py-2 rounded-lg bg-navy-abyss hover:bg-navy-elevated text-cyan-frost text-xs font-medium hairline-border">Hủy</button>
+            <button type="button" onclick="saveSettings()" class="shimmer-sheen craft-transition px-4 py-2 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs font-medium border border-white/60">Lưu cấu hình</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC & EXACT ALGORITHMIC SOLVERS -->
+  <script>
+    /* ============================================================================
+       0. PROCEDURAL SOUND FX ENGINE (TONE.JS + WEB AUDIO API SYNTHESIZER)
+       ============================================================================ */
+    const SoundFX = (() => {
+      let enabled = true;
+      let audioCtx = null;
+      let toneStarted = false;
+
+      function ensureAudio() {
+        if (!enabled) return null;
+        try {
+          if (typeof Tone !== 'undefined' && !toneStarted && Tone.context && Tone.context.state !== 'running') {
+            Tone.start().catch(() => {});
+            toneStarted = true;
+          }
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (e) {
+          return null;
+        }
+        return audioCtx;
+      }
+
+      function playOsc({ type = 'sine', freq = 440, endFreq = null, duration = 0.08, gain = 0.08, delay = 0, filterFreq = null }) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+
+        amp.gain.setValueAtTime(0.0001, now);
+        amp.gain.linearRampToValueAtTime(gain, now + Math.min(0.012, duration * 0.25));
+        amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        if (filterFreq) {
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(filterFreq, now);
+          filter.Q.setValueAtTime(2.5, now);
+          osc.connect(filter);
+          filter.connect(amp);
+        } else {
+          osc.connect(amp);
+        }
+
+        amp.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.015);
+      }
+
+      return {
+        isEnabled: () => enabled,
+        setEnabled: (val) => {
+          enabled = !!val;
+          if (enabled) ensureAudio();
+        },
+        unlock: () => {
+          ensureAudio();
+        },
+        // 1. Crisp mechanical pop when hovering radial wheel sectors
+        hoverSector: (sectorIndex = 0) => {
+          const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5];
+          const baseFreq = scale[sectorIndex % scale.length];
+          playOsc({ type: 'triangle', freq: baseFreq * 0.75, endFreq: baseFreq * 1.18, duration: 0.065, gain: 0.065 });
+          playOsc({ type: 'sine', freq: baseFreq * 1.5, endFreq: baseFreq * 2.0, duration: 0.045, gain: 0.03, delay: 0.012 });
+        },
+        // 2. Tactile UI button press sound
+        click: () => {
+          playOsc({ type: 'triangle', freq: 240, endFreq: 95, duration: 0.048, gain: 0.085 });
+          playOsc({ type: 'sine', freq: 1480, endFreq: 920, duration: 0.025, gain: 0.035 });
+        },
+        // 3. Soft matrix cell / peg tap
+        tap: (pitchStep = 0) => {
+          const f = 460 + (pitchStep % 6) * 45;
+          playOsc({ type: 'sine', freq: f, endFreq: f * 1.15, duration: 0.042, gain: 0.05 });
+        },
+        // 4. Selecting / opening a puzzle mode
+        selectMode: () => {
+          playOsc({ type: 'sine', freq: 523.25, endFreq: 523.25, duration: 0.11, gain: 0.075, delay: 0 });
+          playOsc({ type: 'triangle', freq: 783.99, endFreq: 830.61, duration: 0.16, gain: 0.07, delay: 0.055 });
+        },
+        // 5. Holding Shift to arm center core
+        shiftArm: () => {
+          playOsc({ type: 'sine', freq: 220, endFreq: 440, duration: 0.14, gain: 0.055 });
+          playOsc({ type: 'triangle', freq: 440, endFreq: 660, duration: 0.14, gain: 0.03 });
+        },
+        // 6. Cinematic Mode Swap: Individual sector ignition (7 ascending harmonic steps)
+        chargeStep: (idx = 0) => {
+          const notes = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+          const f = notes[idx % notes.length];
+          playOsc({ type: 'sawtooth', freq: f * 0.5, endFreq: f, duration: 0.16, gain: 0.045, filterFreq: f * 2 });
+          playOsc({ type: 'sine', freq: f, endFreq: f * 1.25, duration: 0.18, gain: 0.065 });
+        },
+        // 7. Cinematic Mode Swap: Neon overdrive + energy convergence into core
+        neonSurge: () => {
+          playOsc({ type: 'sawtooth', freq: 330, endFreq: 1320, duration: 0.56, gain: 0.06, filterFreq: 1100 });
+          playOsc({ type: 'sine', freq: 440, endFreq: 1760, duration: 0.56, gain: 0.07 });
+          playOsc({ type: 'triangle', freq: 220, endFreq: 880, duration: 0.54, gain: 0.055 });
+        },
+        // 8. Cinematic Mode Swap: Core white flash & shockwave energy release
+        energyRelease: () => {
+          // Deep sub-bass core shockwave
+          playOsc({ type: 'sine', freq: 165, endFreq: 38, duration: 0.42, gain: 0.16 });
+          playOsc({ type: 'triangle', freq: 110, endFreq: 45, duration: 0.34, gain: 0.11 });
+          // Crystalline white-cyan harmonic chord burst
+          [523.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((freq, i) => {
+            playOsc({
+              type: i % 2 === 0 ? 'sine' : 'triangle',
+              freq,
+              endFreq: freq * 1.015,
+              duration: 0.48,
+              gain: 0.055 - i * 0.007,
+              delay: i * 0.018
+            });
+          });
+        },
+        // 9. Solve / Check success chime
+        success: () => {
+          playOsc({ type: 'sine', freq: 523.25, duration: 0.12, gain: 0.075, delay: 0 });
+          playOsc({ type: 'sine', freq: 659.25, duration: 0.12, gain: 0.075, delay: 0.07 });
+          playOsc({ type: 'triangle', freq: 1046.5, duration: 0.24, gain: 0.08, delay: 0.14 });
+        },
+        // 10. Error / Rule conflict buzz
+        error: () => {
+          playOsc({ type: 'triangle', freq: 210, endFreq: 175, duration: 0.11, gain: 0.08, delay: 0 });
+          playOsc({ type: 'triangle', freq: 175, endFreq: 145, duration: 0.14, gain: 0.08, delay: 0.09 });
+        }
+      };
+    })();
+
+    function toggleSoundFx() {
+      const next = !SoundFX.isEnabled();
+      SoundFX.setEnabled(next);
+      const icon = document.getElementById('sound-icon');
+      const btn = document.getElementById('btn-sound-toggle');
+      if (icon) {
+        icon.setAttribute('data-lucide', next ? 'volume-2' : 'volume-x');
+      }
+      if (btn) {
+        btn.classList.toggle('text-cyan-sky', next);
+        btn.classList.toggle('text-cyan-ice/50', !next);
+      }
+      lucide.createIcons();
+      if (next) SoundFX.click();
+    }
+
+    /* ============================================================================
+       1. PUZZLE MODES METADATA & RADIAL WHEEL CONFIGURATION
+       ============================================================================ */
+    const PUZZLE_MODES = [
+      {
+        id: 'shikaku',
+        name: 'Shikaku',
+        shortName: 'Shikaku',
+        pillText: 'Mở Shikaku',
+        icon: 'layout-grid',
+        subtitle: 'Chia toàn bộ bảng lưới thành các hình chữ nhật không chồng léo có diện tích bằng đúng con số bên trong.',
+        rules: [
+          'Chia toàn bộ bảng lưới R × C dọc theo đường kẻ ô thành các hình chữ nhật (hoặc hình vuông) không chồng lên nhau.',
+          'Mỗi hình chữ nhật chứa duy nhất 1 con số manh mối.',
+          'Diện tích hình chữ nhật (rộng × cao) bằng đúng con số đó, không dư ô trống.'
+        ]
+      },
+      {
+        id: 'kakuro',
+        name: 'Kakuro',
+        shortName: 'Kakuro',
+        pillText: 'Mở Kakuro',
+        icon: 'slash',
+        amberHover: true,
+        subtitle: 'Điền chữ số 1–9 vào ô trắng sao cho tổng các cụm ngang/dọc khớp gợi ý tam giác và không lặp số trong cùng cụm.',
+        rules: [
+          'Gõ cú pháp số1/số2 (ví dụ 17/24, /23, 16/) để tự động tạo ô đường chéo \\ gợi ý.',
+          'Nửa tam giác dưới-trái là tổng cột dọc ngay bên dưới; nửa trên-phải là tổng hàng ngang bên phải.',
+          'Mỗi cụm tổng liên tiếp chỉ dùng các chữ số 1–9 phân biệt.'
+        ]
+      },
+      {
+        id: 'hanoi',
+        name: 'Tháp Hà Nội',
+        shortName: 'Tháp Hà Nội',
+        pillText: 'Mở Tháp Hà Nội',
+        icon: 'layers',
+        subtitle: 'Chuyển toàn bộ chồng N đĩa từ Cột 1 sang Cột 3 trong 2^N - 1 bước tối thiểu.',
+        rules: [
+          'Mỗi bước chỉ di chuyển 1 đĩa nằm trên cùng của một cột.',
+          'Không được đặt đĩa có kích thước lớn hơn lên trên đĩa nhỏ hơn.',
+          'Có thể bấm chọn cột để tự di chuyển đĩa hoặc nhấn Solve để xem mô phỏng tự động.'
+        ]
+      },
+      {
+        id: 'codebreaker',
+        name: 'Dò Tìm Mật Mã',
+        shortName: 'Dò Mật Mã',
+        pillText: 'Mở Dò Mật Mã',
+        icon: 'key-round',
+        subtitle: 'Suy luận dãy mật mã L chữ số (0–9) từ M hàng manh mối Đúng vị trí và Sai vị trí.',
+        rules: [
+          'Đúng vị trí: Số lượng chữ số khớp cả giá trị lẫn vị trí cột với mật mã.',
+          'Sai vị trí: Số lượng chữ số có xuất hiện trong mật mã nhưng nằm sai cột (mỗi chữ số khớp tối đa 1 lần).',
+          'Các chữ số còn lại đều không có mặt trong mật mã.'
+        ]
+      },
+      {
+        id: 'sudoku',
+        name: 'Sudoku',
+        shortName: 'Sudoku',
+        pillText: 'Mở Sudoku',
+        icon: 'grid-2x2',
+        subtitle: 'Điền đầy lưới N × N sao cho mỗi hàng, mỗi cột và mỗi vùng khối viền đậm đều chứa đủ các số từ 1 đến N.',
+        rules: [
+          'Hỗ trợ kích thước lưới 4×4, 6×6 và 9×9 tiêu chuẩn.',
+          'Mỗi hàng ngang và mỗi cột dọc chứa các số từ 1 đến N không trùng lặp.',
+          'Mỗi vùng khối viền đậm cũng chứa đủ bộ số từ 1 đến N.'
+        ]
+      },
+      {
+        id: 'lightsout',
+        name: 'Lights Out',
+        shortName: 'Lights Out',
+        pillText: 'Mở Lights Out',
+        icon: 'lightbulb',
+        subtitle: 'Tìm tập hợp ít ô cần bấm nhất để đảo trạng thái và tắt toàn bộ đèn trên bảng lưới.',
+        rules: [
+          'Bấm vào một ô sẽ đảo trạng thái Bật ↔ Tắt của chính ô đó và tối đa 4 ô kề cạnh (trên, dưới, trái, phải).',
+          'Thiết lập trạng thái đèn Bật/Tắt theo đề bài rồi nhấn Solve.',
+          'Các ô được đánh dấu điểm tâm là những ô cần bấm để tắt hết đèn.'
+        ]
+      },
+      {
+        id: 'takuzu',
+        name: 'LHPIC Khác · Takuzu (0–1)',
+        shortName: 'LHPIC Khác',
+        pillText: 'Mở LHPIC Khác',
+        icon: 'binary',
+        subtitle: 'Bài toán lưới nhị phân 0–1 (Binairo / Takuzu) thường gặp trong vòng sơ loại tư duy thuật toán.',
+        rules: [
+          'Điền 0 hoặc 1 vào các ô trống sao cho không có quá 2 số giống nhau đứng liền kề theo hàng ngang hoặc cột dọc.',
+          'Số lượng chữ số 0 và 1 trên mỗi hàng và mỗi cột phải bằng nhau.',
+          'Không có hai hàng nào giống hệt nhau và không có hai cột nào giống hệt nhau.'
+        ]
+      }
+    ];
+
+    const PROVIDER_MODEL_PRESETS = {
+      groq: {
+        models: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'],
+        note: 'Groq SDK params: gpt-oss-120b (temp 1.0, reasoning medium) · qwen3.8-27b (temp 0.6, top_p 0.95)'
+      },
+      openai: {
+        models: ['GPT6-LUNA', 'gpt-6.2-astra'],
+        note: 'OpenAI Responses API (/v1/responses) · Hỗ trợ GPT6-LUNA & gpt-6.2-astra'
+      },
+      custom: {
+        models: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'GPT6-LUNA'],
+        note: 'Tương thích chuẩn OpenAI Chat Completions (/chat/completions)'
+      }
+    };
+
+    const SECTOR_IGNITE_COLORS = [
+      '#00B4FF', // 1. Electric Cyan
+      '#F59E0B', // 2. Solar Amber
+      '#10B981', // 3. Emerald Matrix
+      '#6366F1', // 4. Cobalt Indigo
+      '#F43F5E', // 5. Crimson Pulse
+      '#84CC16', // 6. Volt Lime
+      '#C084FC'  // 7. Quantum Violet
+    ];
+
+    let appState = {
+      currentView: 'home',
+      appMode: 'solve', // 'solve' | 'create'
+      isShiftHeld: false,
+      isSwapping: false,
+      currentMode: 'shikaku',
+      hoveredModeId: 'shikaku',
+      reasoningOpen: false,
+      jsonOpen: false,
+      lastPayload: null,
+      apiConfig: {
+        provider: 'groq',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: '',
+        model: 'openai/gpt-oss-120b'
+      }
+    };
+
+    /* ============================================================================
+       2. RADIAL WHEEL MENU & SHIFT ENERGY CONVERGENCE ANIMATION
+       ============================================================================ */
+    function renderVernierScale() {
+      const outerGroup = document.getElementById('vernier-scale-group');
+      const innerGroup = document.getElementById('vernier-inner-group');
+      if (!outerGroup) return;
+      const cx = 220, cy = 220;
+      let ticks = '';
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const isMajor = deg % 30 === 0;
+        const r1 = isMajor ? 204 : 206;
+        const r2 = isMajor ? 213 : 210;
+        const x1 = (cx + r1 * Math.cos(rad)).toFixed(1);
+        const y1 = (cy + r1 * Math.sin(rad)).toFixed(1);
+        const x2 = (cx + r2 * Math.cos(rad)).toFixed(1);
+        const y2 = (cy + r2 * Math.sin(rad)).toFixed(1);
+        const stroke = isMajor ? 'rgba(255, 255, 255, 0.42)' : 'rgba(160, 224, 239, 0.2)';
+        ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${isMajor ? '1.3' : '0.8'}" />`;
+      }
+      outerGroup.innerHTML = ticks;
+
+      if (innerGroup) {
+        let innerTicks = '';
+        for (let deg = 0; deg < 360; deg += 15) {
+          const rad = (deg * Math.PI) / 180;
+          const r1 = 59.5;
+          const r2 = deg % 45 === 0 ? 63.5 : 61.5;
+          const x1 = (cx + r1 * Math.cos(rad)).toFixed(1);
+          const y1 = (cy + r1 * Math.sin(rad)).toFixed(1);
+          const x2 = (cx + r2 * Math.cos(rad)).toFixed(1);
+          const y2 = (cy + r2 * Math.sin(rad)).toFixed(1);
+          innerTicks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255, 255, 255, 0.34)" stroke-width="1" />`;
+        }
+        innerGroup.innerHTML = innerTicks;
+      }
+    }
+
+    function renderRadialWheel() {
+      renderVernierScale();
+      const group = document.getElementById('radial-sectors-group');
+      const tendrilsGroup = document.getElementById('energy-tendrils-group');
+      const quickList = document.getElementById('quick-switcher-list');
+      if (!group) return;
+
+      const cx = 220, cy = 220;
+      const rInner = 67;
+      const rOuter = 195;
+      const count = PUZZLE_MODES.length;
+      const stepDeg = 360 / count;
+      const gapDeg = 1.65;
+      const startOffset = -90 - stepDeg / 2;
+
+      let svgHtml = '';
+      let tendrilsHtml = '';
+      let quickHtml = '';
+
+      PUZZLE_MODES.forEach((mode, idx) => {
+        const a1 = (startOffset + idx * stepDeg + gapDeg / 2) * (Math.PI / 180);
+        const a2 = (startOffset + (idx + 1) * stepDeg - gapDeg / 2) * (Math.PI / 180);
+        const midA = (a1 + a2) / 2;
+
+        const popDist = 10;
+        const dx = (Math.cos(midA) * popDist).toFixed(2);
+        const dy = (Math.sin(midA) * popDist).toFixed(2);
+
+        const labelR = (rInner + rOuter) * 0.52;
+        const lx = cx + labelR * Math.cos(midA);
+        const ly = cy + labelR * Math.sin(midA);
+        const convDx = (cx - lx).toFixed(2);
+        const convDy = (cy - ly).toFixed(2);
+
+        const x1In = cx + rInner * Math.cos(a1);
+        const y1In = cy + rInner * Math.sin(a1);
+        const x1Out = cx + rOuter * Math.cos(a1);
+        const y1Out = cy + rOuter * Math.sin(a1);
+        const x2Out = cx + rOuter * Math.cos(a2);
+        const y2Out = cy + rOuter * Math.sin(a2);
+        const x2In = cx + rInner * Math.cos(a2);
+        const y2In = cy + rInner * Math.sin(a2);
+
+        const pathD = [
+          `M ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+          `L ${x1Out.toFixed(2)} ${y1Out.toFixed(2)}`,
+          `A ${rOuter} ${rOuter} 0 0 1 ${x2Out.toFixed(2)} ${y2Out.toFixed(2)}`,
+          `L ${x2In.toFixed(2)} ${y2In.toFixed(2)}`,
+          `A ${rInner} ${rInner} 0 0 0 ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+          'Z'
+        ].join(' ');
+
+        const isHovered = appState.hoveredModeId === mode.id;
+        const amberClass = mode.amberHover ? 'is-amber' : '';
+        const hoveredClass = isHovered ? 'is-hovered' : '';
+        const translateStyle = isHovered ? `translate(${dx}px, ${dy}px)` : 'translate(0px, 0px)';
+        const igniteColor = SECTOR_IGNITE_COLORS[idx % SECTOR_IGNITE_COLORS.length];
+
+        tendrilsHtml += `
+          <line class="energy-tendril" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${cx}" y2="${cy}" />
+        `;
+
+        svgHtml += `
+          <g class="wheel-sector ${amberClass} ${hoveredClass}"
+             data-mode="${mode.id}"
+             data-dx="${dx}"
+             data-dy="${dy}"
+             style="--sector-translate: ${translateStyle}; --converge-translate: translate(${convDx}px, ${convDy}px); --ignite-color: ${igniteColor}; --stagger: ${idx * 42}ms;"
+             onmouseenter="handleSectorHover('${mode.id}')"
+             onclick="navigateTo('${mode.id}')">
+            <path class="sector-path" d="${pathD}" />
+            <path class="sector-sheen" d="${pathD}" fill="url(#sectorSpecularGrad)" />
+            <g transform="translate(${(lx - 9).toFixed(1)}, ${(ly - 18).toFixed(1)})" class="sector-icon">
+              ${getInlineSvgIcon(mode.icon)}
+            </g>
+            <text class="sector-label" x="${lx.toFixed(1)}" y="${(ly + 14).toFixed(1)}"
+                  text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="11.5" font-weight="500">
+              ${mode.shortName}
+            </text>
+          </g>
+        `;
+
+        quickHtml += `
+          <button onclick="navigateTo('${mode.id}'); toggleQuickSwitcher(false);"
+                  class="craft-transition w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs font-medium ${appState.currentMode === mode.id ? 'bg-cobalt text-white' : 'hover:bg-navy-matte text-cyan-ice hover:text-white'}">
+            <span class="flex items-center gap-2">
+              <i data-lucide="${mode.icon}" class="w-4 h-4"></i>
+              <span>${mode.name}</span>
+            </span>
+            <span class="text-[11px] opacity-75">${appState.appMode === 'create' ? 'Tạo bài' : 'Giải'}</span>
+          </button>
+        `;
+      });
+
+      group.innerHTML = svgHtml;
+      if (tendrilsGroup) tendrilsGroup.innerHTML = tendrilsHtml;
+      if (quickList) quickList.innerHTML = quickHtml;
+      syncHomeModeChrome();
+      updateHubDisplay(appState.hoveredModeId || 'shikaku');
+      lucide.createIcons();
+    }
+
+    function syncHomeModeChrome() {
+      const isCreate = appState.appMode === 'create';
+      document.body.classList.toggle('mode-create', isCreate);
+
+      const banner = document.getElementById('app-mode-banner');
+      const dot = document.getElementById('app-mode-dot');
+      const heading = document.getElementById('home-main-heading');
+
+      if (banner) {
+        banner.textContent = 'LHPIC - All In One';
+      }
+      if (dot) {
+        dot.style.backgroundColor = isCreate ? '#4CC38A' : '#60C1E5';
+      }
+      if (heading) {
+        heading.textContent = isCreate
+          ? 'Trình tạo đề toán tư duy & kiểm tra lời giải'
+          : 'Bộ giải bài toán tư duy & thuật toán';
+      }
+    }
+
+    function getInlineSvgIcon(iconName) {
+      const attrs = `width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`;
+      const map = {
+        'layout-grid': `<svg ${attrs}><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>`,
+        'slash': `<svg ${attrs}><path d="M22 2 2 22"/></svg>`,
+        'layers': `<svg ${attrs}><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>`,
+        'key-round': `<svg ${attrs}><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>`,
+        'grid-2x2': `<svg ${attrs}><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/></svg>`,
+        'lightbulb': `<svg ${attrs}><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>`,
+        'binary': `<svg ${attrs}><rect x="14" y="14" width="4" height="6" rx="2"/><rect x="6" y="4" width="4" height="6" rx="2"/><path d="M6 20h4"/><path d="M14 10h4"/><path d="M6 14h2v6"/><path d="M14 4h2v6"/></svg>`
+      };
+      return map[iconName] || map['layout-grid'];
+    }
+
+    function handleSectorHover(modeId) {
+      if (appState.isSwapping) return;
+      const changed = appState.hoveredModeId !== modeId;
+      appState.hoveredModeId = modeId;
+      const sectorIdx = PUZZLE_MODES.findIndex(m => m.id === modeId);
+      if (changed && sectorIdx !== -1) {
+        SoundFX.hoverSector(sectorIdx);
+      }
+      document.querySelectorAll('.wheel-sector').forEach(el => {
+        const active = el.dataset.mode === modeId;
+        el.classList.toggle('is-hovered', active);
+        const dx = el.dataset.dx || '0';
+        const dy = el.dataset.dy || '0';
+        el.style.setProperty('--sector-translate', active ? `translate(${dx}px, ${dy}px)` : 'translate(0px, 0px)');
+      });
+      updateHubDisplay(modeId);
+    }
+
+    function updateHubDisplay(modeId) {
+      if (appState.isSwapping) return;
+      const mode = PUZZLE_MODES.find(m => m.id === modeId);
+      if (!mode) return;
+
+      const hub = document.getElementById('radial-center-hub');
+      const iconSlot = document.getElementById('hub-icon-slot');
+      const titleText = document.getElementById('hub-title-text');
+      const subText = document.getElementById('hub-sub-text');
+      const pillText = document.getElementById('radial-pill-text');
+      const isCreate = appState.appMode === 'create';
+
+      if (pillText) {
+        pillText.textContent = isCreate ? `Tạo đề ${mode.shortName}` : mode.pillText;
+      }
+
+      if (appState.isShiftHeld && appState.currentView === 'home') {
+        if (hub) hub.classList.add('is-shift-armed');
+        if (iconSlot) {
+          iconSlot.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+        }
+        if (titleText) titleText.textContent = 'Click Again';
+        if (subText) subText.textContent = isCreate ? '→ GIẢI TOÁN' : '→ TẠO BÀI';
+        return;
+      }
+
+      if (hub) hub.classList.remove('is-shift-armed');
+      if (iconSlot) {
+        iconSlot.innerHTML = getInlineSvgIcon(mode.icon);
+        iconSlot.classList.remove('hub-icon-animate');
+        void iconSlot.offsetWidth;
+        iconSlot.classList.add('hub-icon-animate');
+      }
+      if (titleText) titleText.textContent = mode.shortName;
+      if (subText) subText.textContent = isCreate ? 'CREATE · 07' : 'LHPIC · 07';
+    }
+
+    function handleHubClick(event) {
+      if (appState.isSwapping) return;
+      if ((event && event.shiftKey) || appState.isShiftHeld) {
+        triggerModeSwapCinematic();
+      } else {
+        openHoveredPuzzle();
+      }
+    }
+
+    function triggerModeSwapCinematic() {
+      if (appState.isSwapping) return;
+      appState.isSwapping = true;
+      appState.isShiftHeld = false;
+
+      const svg = document.getElementById('radial-wheel-svg');
+      const hub = document.getElementById('radial-center-hub');
+      const titleText = document.getElementById('hub-title-text');
+      const subText = document.getElementById('hub-sub-text');
+      const shockwave = document.getElementById('core-shockwave-ring');
+      const sectors = Array.from(document.querySelectorAll('.wheel-sector'));
+
+      if (hub) hub.classList.remove('is-shift-armed');
+      if (svg) {
+        svg.classList.remove('phase-ignite', 'phase-neon', 'phase-converge', 'phase-core-flash');
+        svg.classList.add('is-swapping', 'phase-ignite');
+      }
+
+      if (titleText) titleText.textContent = 'CHARGING';
+      if (subText) subText.textContent = '0 / 7';
+
+      // Phase 1: Ignite all 7 sectors sequentially in 7 distinct colors with rising energy audio
+      sectors.forEach((sec, idx) => {
+        sec.classList.remove('is-lit', 'is-hovered');
+        const dx = sec.dataset.dx || '0';
+        const dy = sec.dataset.dy || '0';
+        setTimeout(() => {
+          sec.classList.add('is-lit');
+          sec.style.setProperty('--sector-translate', `translate(${dx}px, ${dy}px)`);
+          if (subText) subText.textContent = `${idx + 1} / 7`;
+          SoundFX.chargeStep(idx);
+        }, idx * 72);
+      });
+
+      // Phase 2: All 7 sectors shift to brilliant icy white-cyan neon
+      setTimeout(() => {
+        if (svg) {
+          svg.classList.remove('phase-ignite');
+          svg.classList.add('phase-neon');
+        }
+        if (titleText) titleText.textContent = 'OVERDRIVE';
+        if (subText) subText.textContent = 'SYNC 100%';
+        SoundFX.neonSurge();
+      }, 540);
+
+      // Phase 3: Energy convergence — all 7 sectors merge into the center core
+      setTimeout(() => {
+        if (svg) {
+          svg.classList.remove('phase-neon');
+          svg.classList.add('phase-converge');
+        }
+        if (titleText) titleText.textContent = 'ABSORBING';
+      }, 840);
+
+      // Phase 4: Core charges up with radiant white light & fires shockwave + energy release sound
+      setTimeout(() => {
+        appState.appMode = appState.appMode === 'solve' ? 'create' : 'solve';
+        if (svg) {
+          svg.classList.remove('phase-converge');
+          svg.classList.add('phase-core-flash');
+        }
+        if (shockwave) {
+          shockwave.classList.remove('is-firing');
+          void shockwave.offsetWidth;
+          shockwave.classList.add('is-firing');
+        }
+        SoundFX.energyRelease();
+        if (titleText) titleText.textContent = appState.appMode === 'create' ? 'TẠO BÀI' : 'GIẢI TOÁN';
+        if (subText) subText.textContent = 'CORE READY';
+      }, 1180);
+
+      // Phase 5: Release the 7 puzzle sectors back outward in the new mode
+      setTimeout(() => {
+        if (svg) {
+          svg.classList.remove('is-swapping', 'phase-core-flash');
+        }
+        appState.isSwapping = false;
+        renderRadialWheel();
+      }, 1480);
+    }
+
+    function openHoveredPuzzle() {
+      navigateTo(appState.hoveredModeId || 'shikaku');
+    }
+
+    function navigateTo(target) {
+      stopHanoiPlayback();
+      const homeView = document.getElementById('view-home');
+      const wsView = document.getElementById('view-workspace');
+      const backBtn = document.getElementById('btn-back-home');
+      const quickWrap = document.getElementById('quick-wheel-wrapper');
+
+      if (target === 'home') {
+        SoundFX.click();
+        appState.currentView = 'home';
+        homeView.classList.remove('hidden');
+        wsView.classList.add('hidden');
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('flex');
+        quickWrap.classList.add('hidden');
+        renderRadialWheel();
+        return;
+      }
+
+      const mode = PUZZLE_MODES.find(m => m.id === target);
+      if (!mode) return;
+
+      SoundFX.selectMode();
+      appState.currentView = 'workspace';
+      appState.currentMode = mode.id;
+      appState.hoveredModeId = mode.id;
+
+      homeView.classList.add('hidden');
+      wsView.classList.remove('hidden');
+      backBtn.classList.remove('hidden');
+      backBtn.classList.add('flex');
+      quickWrap.classList.remove('hidden');
+
+      document.getElementById('current-mode-badge').textContent = mode.shortName;
+      document.getElementById('puzzle-title').textContent = mode.name;
+      document.getElementById('puzzle-subtitle').textContent = mode.subtitle;
+
+      const wsModePill = document.getElementById('workspace-mode-pill');
+      if (wsModePill) {
+        const isCreate = appState.appMode === 'create';
+        wsModePill.textContent = isCreate ? 'Chế độ: Tạo bài' : 'Chế độ: Giải toán';
+        wsModePill.className = `px-2.5 py-0.5 rounded-full border text-[11px] font-mono ${
+          isCreate
+            ? 'bg-[#124E5B] border-[#4CC38A] text-white'
+            : 'bg-cobalt/40 border-cyan-sky/60 text-white'
+        }`;
+      }
+
+      renderWorkspaceActionButtons();
+
+      const rulesEl = document.getElementById('puzzle-rules-list');
+      rulesEl.innerHTML = mode.rules.map(r => `<li>${r}</li>`).join('');
+
+      setStatusChip('Sẵn sàng nhập đề', 'neutral');
+      renderRadialWheel();
+      initCurrentPuzzle();
+      if (appState.appMode === 'create') {
+        generateCurrentPuzzle();
+      }
+      lucide.createIcons();
+    }
+
+    function renderWorkspaceActionButtons() {
+      const row = document.getElementById('workspace-actions-row');
+      if (!row) return;
+      if (appState.appMode === 'create') {
+        row.innerHTML = `
+          <button onclick="SoundFX.click(); generateCurrentPuzzle()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
+            <i data-lucide="shuffle" class="w-[18px] h-[18px] text-cyan-sky"></i>
+            <span>Tạo bài</span>
+          </button>
+          <button onclick="SoundFX.click(); checkCurrentPuzzle()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#124E5B] hover:bg-[#17687A] border border-[#4CC38A]/80 text-white text-xs sm:text-sm font-medium">
+            <i data-lucide="check-circle-2" class="w-[18px] h-[18px] text-[#6EE7B7]"></i>
+            <span>Check</span>
+          </button>
+          <button id="btn-solve" onclick="SoundFX.click(); solveCurrentPuzzle()" class="shimmer-sheen craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs sm:text-sm font-medium border border-white/60">
+            <i data-lucide="play" class="w-[18px] h-[18px]"></i>
+            <span>Solve</span>
+          </button>
+        `;
+      } else {
+        row.innerHTML = `
+          <button onclick="SoundFX.click(); loadPuzzlePreset()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
+            <i data-lucide="file-spreadsheet" class="w-[18px] h-[18px] text-cyan-sky"></i>
+            <span>Đề mẫu</span>
+          </button>
+          <button onclick="SoundFX.click(); resetCurrentPuzzle()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
+            <i data-lucide="rotate-ccw" class="w-[18px] h-[18px] text-cyan-sky"></i>
+            <span>Reset</span>
+          </button>
+          <button id="btn-solve" onclick="SoundFX.click(); solveCurrentPuzzle()" class="shimmer-sheen craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs sm:text-sm font-medium border border-white/60">
+            <i data-lucide="play" class="w-[18px] h-[18px]"></i>
+            <span>Solve</span>
+          </button>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function generateCurrentPuzzle() {
+      switch (appState.currentMode) {
+        case 'shikaku': generateShikakuPuzzle(); break;
+        case 'kakuro': generateKakuroPuzzle(); break;
+        case 'hanoi': generateHanoiPuzzle(); break;
+        case 'codebreaker': generateCodebreakerPuzzle(); break;
+        case 'sudoku': generateSudokuPuzzle(); break;
+        case 'lightsout': generateLightsOutPuzzle(); break;
+        case 'takuzu': generateTakuzuPuzzle(); break;
+      }
+    }
+
+    function checkCurrentPuzzle() {
+      switch (appState.currentMode) {
+        case 'shikaku': checkShikaku(); break;
+        case 'kakuro': checkKakuro(); break;
+        case 'hanoi': checkHanoi(); break;
+        case 'codebreaker': checkCodebreaker(); break;
+        case 'sudoku': checkSudoku(); break;
+        case 'lightsout': checkLightsOut(); break;
+        case 'takuzu': checkTakuzu(); break;
+      }
+    }
+
+    function toggleQuickSwitcher(forceState) {
+      const pop = document.getElementById('quick-wheel-popover');
+      if (typeof forceState === 'boolean') {
+        pop.classList.toggle('hidden', !forceState);
+      } else {
+        pop.classList.toggle('hidden');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('quick-wheel-wrapper');
+      const pop = document.getElementById('quick-wheel-popover');
+      if (wrap && pop && !wrap.contains(e.target)) {
+        pop.classList.add('hidden');
+      }
+    });
+
+    function setStatusChip(text, tone = 'neutral') {
+      const el = document.getElementById('puzzle-status-chip');
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'self-start sm:self-auto px-3 py-1 rounded-md hairline-border text-xs font-mono tabular-nums craft-transition ';
+      if (tone === 'solved') {
+        el.className += 'bg-cobalt/40 text-white border-cyan-sky/80';
+        SoundFX.success();
+      } else if (tone === 'error') {
+        el.className += 'bg-[#3D2516] text-amber-earth border-amber-earth/60';
+        SoundFX.error();
+      } else if (tone === 'loading') {
+        el.className += 'bg-cobalt/30 text-cyan-frost border-cyan-sky/50';
+      } else {
+        el.className += 'bg-navy-abyss/90 text-cyan-frost';
+      }
+    }
+
+    function toggleReasoningDrawer(forceOpen) {
+      const grid = document.getElementById('reasoning-drawer-grid');
+      const chev = document.getElementById('reasoning-chevron');
+      appState.reasoningOpen = typeof forceOpen === 'boolean' ? forceOpen : !appState.reasoningOpen;
+      grid.classList.toggle('is-open', appState.reasoningOpen);
+      chev.style.transform = appState.reasoningOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+
+    function toggleJsonPayload() {
+      const pre = document.getElementById('json-payload-preview');
+      appState.jsonOpen = !appState.jsonOpen;
+      pre.classList.toggle('hidden', !appState.jsonOpen);
+    }
+
+    /* ============================================================================
+       3. SETTINGS MODAL & MULTI-PROVIDER AI REASONING INTEGRATION
+       ============================================================================ */
+    function loadSettingsFromStorage() {
+      try {
+        const raw = localStorage.getItem('lhpic_solver_api_cfg');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!PROVIDER_MODEL_PRESETS[parsed.provider]) {
+            parsed.provider = 'groq';
+            parsed.model = 'openai/gpt-oss-120b';
+          }
+          appState.apiConfig = { ...appState.apiConfig, ...parsed };
+        }
+      } catch (e) { /* ignore storage errors */ }
+      updateHeaderModelDisplay();
+    }
+
+    function updateHeaderModelDisplay() {
+      const label = document.getElementById('header-model-label');
+      const dot = document.getElementById('api-status-dot');
+      if (label) label.textContent = appState.apiConfig.model || 'openai/gpt-oss-120b';
+      if (dot) {
+        dot.className = appState.apiConfig.apiKey
+          ? 'w-2 h-2 rounded-full bg-cyan-sky'
+          : 'w-2 h-2 rounded-full bg-cyan-ice/50';
+      }
+    }
+
+    function openSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('is-open');
+      document.getElementById('cfg-base-url').value = appState.apiConfig.baseUrl || '';
+      document.getElementById('cfg-api-key').value = appState.apiConfig.apiKey || '';
+      document.getElementById('cfg-model').value = appState.apiConfig.model || 'openai/gpt-oss-120b';
+      selectApiProvider(appState.apiConfig.provider || 'groq', true);
+      document.getElementById('connection-test-banner').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('is-open');
+    }
+
+    function selectApiProvider(provider, keepCurrentModel = false) {
+      appState.apiConfig.provider = provider;
+      document.querySelectorAll('.provider-btn').forEach(btn => {
+        const active = btn.dataset.provider === provider;
+        btn.className = `provider-btn craft-transition px-3 py-2 rounded-lg text-xs font-medium hairline-border text-left ${
+          active ? 'bg-cobalt text-white border-white/70' : 'bg-navy-abyss text-cyan-frost hover:bg-cobalt/30'
+        }`;
+      });
+
+      const customField = document.getElementById('custom-url-field');
+      customField.classList.toggle('hidden', provider !== 'custom');
+
+      const presetMeta = PROVIDER_MODEL_PRESETS[provider] || PROVIDER_MODEL_PRESETS.groq;
+      const presetsRow = document.getElementById('model-presets-row');
+      const noteEl = document.getElementById('model-params-note');
+
+      if (presetsRow) {
+        presetsRow.innerHTML = presetMeta.models.map(m => `
+          <button type="button" onclick="applyModelPreset('${m}')"
+                  class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-[11px] font-mono text-cyan-frost hover:text-white hairline-border">
+            ${m}
+          </button>
+        `).join('');
+      }
+      if (noteEl) {
+        noteEl.textContent = presetMeta.note;
+      }
+
+      if (!keepCurrentModel) {
+        document.getElementById('cfg-model').value = presetMeta.models[0];
+      }
+    }
+
+    function applyModelPreset(modelName) {
+      document.getElementById('cfg-model').value = modelName;
+    }
+
+    function toggleApiKeyVisibility() {
+      const inp = document.getElementById('cfg-api-key');
+      const eye = document.getElementById('eye-icon');
+      const isPass = inp.type === 'password';
+      inp.type = isPass ? 'text' : 'password';
+      eye.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
+      lucide.createIcons();
+    }
+
+    function saveSettings() {
+      appState.apiConfig.baseUrl = document.getElementById('cfg-base-url').value.trim();
+      appState.apiConfig.apiKey = document.getElementById('cfg-api-key').value.trim();
+      appState.apiConfig.model = document.getElementById('cfg-model').value.trim() || 'openai/gpt-oss-120b';
+      try {
+        localStorage.setItem('lhpic_solver_api_cfg', JSON.stringify(appState.apiConfig));
+      } catch (e) { /* ignore */ }
+      updateHeaderModelDisplay();
+      closeSettingsModal();
+    }
+
+    async function testApiConnection() {
+      const banner = document.getElementById('connection-test-banner');
+      banner.classList.remove('hidden');
+      const key = document.getElementById('cfg-api-key').value.trim();
+      const model = document.getElementById('cfg-model').value.trim() || 'openai/gpt-oss-120b';
+      const provider = appState.apiConfig.provider;
+      const customBase = document.getElementById('cfg-base-url').value.trim();
+
+      if (!key) {
+        banner.textContent = 'Chưa nhập API Key — hệ thống sẽ sử dụng bộ giải thuật toán chính xác nội bộ.';
+        return;
+      }
+
+      banner.textContent = `Đang kiểm tra kết nối tới ${provider.toUpperCase()} (${model})...`;
+      try {
+        const reply = await queryConfiguredAI(
+          'Trả lời đúng 1 câu ngắn xác nhận kết nối thành công.',
+          { ping: true, model },
+          { provider, apiKey: key, model, baseUrl: customBase }
+        );
+        banner.textContent = `Kết nối thành công: ${reply.slice(0, 96)}`;
+      } catch (err) {
+        banner.textContent = `Lỗi kết nối: ${err.message}. Hệ thống vẫn tự động giải chính xác bằng thuật toán nội bộ.`;
+      }
+    }
+
+    async function queryConfiguredAI(systemPrompt, structuredInput, overrideCfg) {
+      const cfg = overrideCfg || appState.apiConfig;
+      if (!cfg.apiKey) return null;
+
+      const userPrompt = `Phân tích bài toán LHPIC sau và trình bày lời giải từng bước ngắn gọn, súc tích bằng tiếng Việt:\n${JSON.stringify(structuredInput, null, 2)}`;
+
+      if (cfg.provider === 'openai') {
+        const url = 'https://api.openai.com/v1/responses';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cfg.apiKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.model || 'GPT6-LUNA',
+            instructions: systemPrompt,
+            input: userPrompt
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.output_text) return data.output_text;
+        const msgItem = data.output?.find(item => item.type === 'message') || data.output?.[0];
+        const textPart = msgItem?.content?.find(c => c.type === 'output_text' || c.text);
+        return textPart?.text || 'Đã nhận phản hồi từ OpenAI Responses API.';
+      }
+
+      const baseUrl = cfg.provider === 'groq'
+        ? 'https://api.groq.com/openai/v1'
+        : (cfg.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+
+      const payload = {
+        model: cfg.model || 'openai/gpt-oss-120b',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      };
+
+      if (cfg.provider === 'groq') {
+        if ((cfg.model || '').includes('qwen3.8-27b')) {
+          payload.temperature = 0.6;
+          payload.max_completion_tokens = 2048;
+          payload.top_p = 0.95;
+          payload.reasoning_effort = 'default';
+        } else {
+          payload.temperature = 1;
+          payload.max_completion_tokens = 2048;
+          payload.top_p = 1;
+          payload.reasoning_effort = 'medium';
+        }
+      } else {
+        payload.temperature = 0.2;
+      }
+
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data.choices?.[0]?.message?.content || 'Đã nhận phản hồi phân tích từ AI.';
+    }
+
+    async function dispatchReasoning(structuredPayload, fallbackStepsHtml) {
+      appState.lastPayload = structuredPayload;
+      document.getElementById('json-payload-preview').textContent = JSON.stringify(structuredPayload, null, 2);
+
+      const contentEl = document.getElementById('reasoning-content');
+      const sourceTag = document.getElementById('reasoning-source-tag');
+
+      if (!appState.apiConfig.apiKey) {
+        sourceTag.textContent = 'Client Verifier';
+        contentEl.innerHTML = fallbackStepsHtml;
+        return;
+      }
+
+      sourceTag.textContent = appState.apiConfig.model;
+      contentEl.innerHTML = `<div class="text-cyan-frost font-mono">Đang gửi JSON tới ${appState.apiConfig.model} để phân tích tư duy...</div>`;
+      toggleReasoningDrawer(true);
+
+      try {
+        const aiText = await queryConfiguredAI(
+          'Bạn là chuyên gia thuật toán kỳ thi Tin học LHPIC. Giải thích tư duy giải bài toán ngắn gọn, rõ ràng theo từng bước gạch đầu dòng, không dùng từ ngữ hoa mỹ.',
+          structuredPayload
+        );
+        const safeFormatted = escapeHtml(aiText)
+          .replace(/\n/g, '<br/>')
+          .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-medium">$1</strong>');
+        contentEl.innerHTML = `
+          <div class="p-2.5 rounded-lg bg-navy-abyss hairline-border text-ivory">${safeFormatted}</div>
+          <div class="pt-1 text-[11px] text-cyan-ice">${fallbackStepsHtml}</div>
+        `;
+      } catch (err) {
+        sourceTag.textContent = 'Client Fallback';
+        contentEl.innerHTML = `
+          <div class="text-amber-earth text-[11px] mb-1">Không gọi được API (${escapeHtml(err.message)}). Đã dùng bộ kiểm chứng nội bộ:</div>
+          ${fallbackStepsHtml}
+        `;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    /* ============================================================================
+       4. MODE A: SHIKAKU (CHIA HÌNH CHỮ NHẬT)
+       ============================================================================ */
+    const SHIKAKU_PALETTE = [
+      { bg: 'rgba(0, 112, 192, 0.34)', border: '#60C1E5' },
+      { bg: 'rgba(217, 155, 82, 0.30)', border: '#D99B52' },
+      { bg: 'rgba(64, 179, 162, 0.30)', border: '#5AD2BE' },
+      { bg: 'rgba(130, 146, 224, 0.32)', border: '#9AA8F8' },
+      { bg: 'rgba(214, 118, 128, 0.30)', border: '#EA8F99' },
+      { bg: 'rgba(148, 184, 96, 0.30)', border: '#B2D67A' },
+      { bg: 'rgba(96, 193, 229, 0.28)', border: '#A0E0EF' },
+      { bg: 'rgba(196, 140, 204, 0.30)', border: '#D8A4E0' }
+    ];
+
+    let shikakuState = {
+      rows: 5,
+      cols: 5,
+      clues: [],
+      rectangles: [],
+      dragStart: null,
+      dragCurrent: null
+    };
+
+    function initShikaku() {
+      const isCreate = appState.appMode === 'create';
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Kích thước bảng (2–20):</span>
+          <div class="flex items-center gap-1.5 font-mono tabular-nums">
+            <input id="shk-rows" type="number" min="2" max="20" value="${shikakuState.rows}" onchange="resizeShikaku()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+            <span class="text-cyan-ice">×</span>
+            <input id="shk-cols" type="number" min="2" max="20" value="${shikakuState.cols}" onchange="resizeShikaku()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+        <p class="text-[11px] text-cyan-ice/85">${
+          isCreate
+            ? 'Kéo chuột trên lưới để khoanh vùng hình chữ nhật (bấm vào vùng đã vẽ để xóa). Sau đó bấm Check hoặc Solve.'
+            : 'Bấm vào từng ô trên lưới để nhập diện tích vùng chữ nhật (số nguyên dương).'
+        }</p>
+      `;
+
+      if (!shikakuState.clues.length) {
+        loadShikakuPreset();
+      } else {
+        renderShikakuBoard();
+      }
+    }
+
+    function resizeShikaku() {
+      const r = Math.max(2, Math.min(20, parseInt(document.getElementById('shk-rows').value, 10) || 5));
+      const c = Math.max(2, Math.min(20, parseInt(document.getElementById('shk-cols').value, 10) || 5));
+      shikakuState.rows = r;
+      shikakuState.cols = c;
+      if (appState.appMode === 'create') {
+        generateShikakuPuzzle();
+      } else {
+        resetShikaku();
+      }
+    }
+
+    function resetShikaku() {
+      const { rows, cols } = shikakuState;
+      shikakuState.clues = Array.from({ length: rows }, () => Array(cols).fill(0));
+      shikakuState.rectangles = [];
+      renderShikakuBoard();
+    }
+
+    function generateShikakuPuzzle() {
+      const rows = Math.min(12, shikakuState.rows);
+      const cols = Math.min(12, shikakuState.cols);
+      shikakuState.rows = rows;
+      shikakuState.cols = cols;
+      const rIn = document.getElementById('shk-rows');
+      const cIn = document.getElementById('shk-cols');
+      if (rIn) rIn.value = rows;
+      if (cIn) cIn.value = cols;
+
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const rects = [];
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (visited[r][c]) continue;
+          let maxW = 0;
+          while (c + maxW < cols && !visited[r][c + maxW] && maxW < 4) maxW++;
+          const w = Math.max(1, Math.floor(Math.random() * maxW) + 1);
+          let maxH = 0;
+          while (r + maxH < rows && maxH < 4) {
+            let rowFree = true;
+            for (let cc = c; cc < c + w; cc++) {
+              if (visited[r + maxH][cc]) { rowFree = false; break; }
+            }
+            if (!rowFree) break;
+            maxH++;
+          }
+          const h = Math.max(1, Math.floor(Math.random() * maxH) + 1);
+          const r2 = r + h - 1;
+          const c2 = c + w - 1;
+          for (let rr = r; rr <= r2; rr++) {
+            for (let cc = c; cc <= c2; cc++) {
+              visited[rr][cc] = true;
+            }
+          }
+          rects.push({ r1: r, c1: c, r2, c2, area: w * h });
+        }
+      }
+
+      let merged = true;
+      while (merged) {
+        merged = false;
+        for (let i = 0; i < rects.length; i++) {
+          const a = rects[i];
+          if (a.area > 1) continue;
+          for (let j = 0; j < rects.length; j++) {
+            if (i === j) continue;
+            const b = rects[j];
+            if (a.r1 === b.r1 && a.r2 === b.r2 && (a.c2 + 1 === b.c1 || b.c2 + 1 === a.c1)) {
+              b.c1 = Math.min(a.c1, b.c1);
+              b.c2 = Math.max(a.c2, b.c2);
+              b.area = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);
+              rects.splice(i, 1);
+              merged = true;
+              break;
+            }
+            if (a.c1 === b.c1 && a.c2 === b.c2 && (a.r2 + 1 === b.r1 || b.r2 + 1 === a.r1)) {
+              b.r1 = Math.min(a.r1, b.r1);
+              b.r2 = Math.max(a.r2, b.r2);
+              b.area = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);
+              rects.splice(i, 1);
+              merged = true;
+              break;
+            }
+          }
+          if (merged) break;
+        }
+      }
+
+      const clues = Array.from({ length: rows }, () => Array(cols).fill(0));
+      rects.forEach(rect => {
+        const rr = rect.r1 + Math.floor(Math.random() * (rect.r2 - rect.r1 + 1));
+        const cc = rect.c1 + Math.floor(Math.random() * (rect.c2 - rect.c1 + 1));
+        clues[rr][cc] = rect.area;
+      });
+
+      shikakuState.clues = clues;
+      shikakuState.rectangles = [];
+      shikakuState.dragStart = null;
+      shikakuState.dragCurrent = null;
+      setStatusChip(`Đã tạo đề Shikaku ${rows}×${cols} (${rects.length} vùng)`, 'neutral');
+      renderShikakuBoard();
+    }
+
+    function checkShikaku() {
+      const { rows, cols, clues, rectangles } = shikakuState;
+      const totalCells = rows * cols;
+      let covered = 0;
+      let validCount = 0;
+      let totalClues = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (clues[r][c] > 0) totalClues++;
+        }
+      }
+
+      rectangles.forEach(rect => {
+        const area = (rect.r2 - rect.r1 + 1) * (rect.c2 - rect.c1 + 1);
+        covered += area;
+        let clueCount = 0;
+        let clueVal = 0;
+        for (let r = rect.r1; r <= rect.r2; r++) {
+          for (let c = rect.c1; c <= rect.c2; c++) {
+            if (clues[r][c] > 0) {
+              clueCount++;
+              clueVal = clues[r][c];
+            }
+          }
+        }
+        rect.isValid = (clueCount === 1 && clueVal === area);
+        if (rect.isValid) validCount++;
+      });
+
+      renderShikakuBoard();
+
+      if (covered === totalCells && validCount === totalClues && rectangles.length === totalClues) {
+        setStatusChip(`Chính xác! Đã chia đúng toàn bộ ${totalClues} vùng Shikaku`, 'solved');
+      } else {
+        setStatusChip(`Hợp lệ ${validCount}/${totalClues} vùng · Đã phủ ${covered}/${totalCells} ô`, 'error');
+      }
+    }
+
+    function loadShikakuPreset() {
+      shikakuState.rows = 5;
+      shikakuState.cols = 5;
+      const rIn = document.getElementById('shk-rows');
+      const cIn = document.getElementById('shk-cols');
+      if (rIn) rIn.value = 5;
+      if (cIn) cIn.value = 5;
+
+      shikakuState.clues = [
+        [4, 0, 0, 0, 3],
+        [0, 0, 6, 0, 0],
+        [0, 0, 0, 0, 0],
+        [3, 0, 0, 0, 4],
+        [0, 2, 0, 3, 0]
+      ];
+      shikakuState.rectangles = [];
+      renderShikakuBoard();
+    }
+
+    function handleShikakuCellInput(r, c, rawVal) {
+      const val = parseInt(rawVal, 10);
+      shikakuState.clues[r][c] = (!isNaN(val) && val > 0) ? val : 0;
+      shikakuState.rectangles = [];
+      renderShikakuBoard();
+    }
+
+    function handleShikakuMouseDown(r, c) {
+      if (appState.appMode !== 'create') return;
+      const hitIdx = shikakuState.rectangles.findIndex(
+        rect => r >= rect.r1 && r <= rect.r2 && c >= rect.c1 && c <= rect.c2
+      );
+      if (hitIdx !== -1) {
+        shikakuState.rectangles.splice(hitIdx, 1);
+        renderShikakuBoard();
+        return;
+      }
+      shikakuState.dragStart = { r, c };
+      shikakuState.dragCurrent = { r, c };
+      renderShikakuBoard();
+    }
+
+    function handleShikakuMouseEnter(r, c) {
+      if (appState.appMode !== 'create' || !shikakuState.dragStart) return;
+      shikakuState.dragCurrent = { r, c };
+      renderShikakuBoard();
+    }
+
+    function finalizeShikakuDrag() {
+      if (appState.appMode !== 'create' || !shikakuState.dragStart || !shikakuState.dragCurrent) return;
+      const r1 = Math.min(shikakuState.dragStart.r, shikakuState.dragCurrent.r);
+      const r2 = Math.max(shikakuState.dragStart.r, shikakuState.dragCurrent.r);
+      const c1 = Math.min(shikakuState.dragStart.c, shikakuState.dragCurrent.c);
+      const c2 = Math.max(shikakuState.dragStart.c, shikakuState.dragCurrent.c);
+      shikakuState.dragStart = null;
+      shikakuState.dragCurrent = null;
+
+      shikakuState.rectangles = shikakuState.rectangles.filter(
+        rect => rect.r2 < r1 || rect.r1 > r2 || rect.c2 < c1 || rect.c1 > c2
+      );
+      shikakuState.rectangles.push({
+        r1, c1, r2, c2,
+        area: (r2 - r1 + 1) * (c2 - c1 + 1),
+        colorIdx: shikakuState.rectangles.length
+      });
+      renderShikakuBoard();
+    }
+
+    function renderShikakuBoard() {
+      const stage = document.getElementById('board-stage');
+      const { rows, cols, clues, rectangles, dragStart, dragCurrent } = shikakuState;
+      const maxDim = Math.max(rows, cols);
+      const cellPx = maxDim > 14 ? 28 : maxDim > 10 ? 36 : maxDim > 7 ? 44 : 54;
+      const isCreate = appState.appMode === 'create';
+
+      const cellRectMap = Array.from({ length: rows }, () => Array(cols).fill(-1));
+      rectangles.forEach((rect, idx) => {
+        for (let r = rect.r1; r <= rect.r2; r++) {
+          for (let c = rect.c1; c <= rect.c2; c++) {
+            cellRectMap[r][c] = idx;
+          }
+        }
+      });
+
+      let dragBox = null;
+      if (dragStart && dragCurrent) {
+        dragBox = {
+          r1: Math.min(dragStart.r, dragCurrent.r),
+          r2: Math.max(dragStart.r, dragCurrent.r),
+          c1: Math.min(dragStart.c, dragCurrent.c),
+          c2: Math.max(dragStart.c, dragCurrent.c)
+        };
+      }
+
+      let html = `
+        <div onmouseup="finalizeShikakuDrag()" onmouseleave="finalizeShikakuDrag()"
+             class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/55 bg-navy-abyss select-none"
+             style="grid-template-columns: repeat(${cols}, ${cellPx}px);">
+      `;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const clue = clues[r][c];
+          const rectIdx = cellRectMap[r][c];
+          const inDrag = dragBox && r >= dragBox.r1 && r <= dragBox.r2 && c >= dragBox.c1 && c <= dragBox.c2;
+          let bgStyle = inDrag ? 'background-color: rgba(96, 193, 229, 0.32);' : '';
+          let revealCls = '';
+          let delayStyle = '';
+          let borderStyles = 'border-top: 1px solid rgba(216,243,252,0.18); border-left: 1px solid rgba(216,243,252,0.18);';
+
+          if (rectIdx !== -1) {
+            const rect = rectangles[rectIdx];
+            const pal = SHIKAKU_PALETTE[rect.colorIdx % SHIKAKU_PALETTE.length];
+            const borderCol = rect.isValid === false ? '#D99B52' : pal.border;
+            bgStyle = `background-color: ${pal.bg};`;
+            revealCls = 'cell-solve-reveal';
+            delayStyle = `--cell-delay: ${(r * cols + c) * 14}ms;`;
+            const topB = (r === rect.r1) ? `2px solid ${borderCol}` : '1px dashed rgba(216,243,252,0.24)';
+            const leftB = (c === rect.c1) ? `2px solid ${borderCol}` : '1px dashed rgba(216,243,252,0.24)';
+            const rightB = (c === rect.c2) ? `2px solid ${borderCol}` : 'none';
+            const botB = (r === rect.r2) ? `2px solid ${borderCol}` : 'none';
+            borderStyles = `border-top: ${topB}; border-left: ${leftB}; border-right: ${rightB}; border-bottom: ${botB};`;
+          }
+
+          if (isCreate) {
+            html += `
+              <div onmousedown="handleShikakuMouseDown(${r}, ${c})"
+                   onmouseenter="handleShikakuMouseEnter(${r}, ${c})"
+                   style="width:${cellPx}px; height:${cellPx}px; ${bgStyle} ${borderStyles} ${delayStyle}"
+                   class="craft-transition relative flex items-center justify-center hover:bg-cobalt/20 cursor-crosshair font-mono tabular-nums ${cellPx < 36 ? 'text-xs' : 'text-base'} font-semibold text-white ${revealCls}">
+                ${clue > 0 ? clue : ''}
+              </div>
+            `;
+          } else {
+            html += `
+              <div style="width:${cellPx}px; height:${cellPx}px; ${bgStyle} ${borderStyles} ${delayStyle}"
+                   class="craft-transition relative flex items-center justify-center hover:bg-cobalt/20 ${revealCls}">
+                <input type="text" inputmode="numeric" maxlength="3"
+                       value="${clue > 0 ? clue : ''}"
+                       onchange="handleShikakuCellInput(${r}, ${c}, this.value)"
+                       aria-label="Hàng ${r + 1} Cột ${c + 1}"
+                       class="craft-transition w-full h-full bg-transparent text-center font-mono tabular-nums ${cellPx < 36 ? 'text-xs' : 'text-base'} font-semibold text-white focus:bg-cobalt/35 focus:outline-none" />
+              </div>
+            `;
+          }
+        }
+      }
+      html += `</div>`;
+      stage.innerHTML = html;
+    }
+
+    function solveShikaku() {
+      const { rows, cols, clues } = shikakuState;
+      const clueList = [];
+      let sumAreas = 0;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (clues[r][c] > 0) {
+            clueList.push({ id: clueList.length, r, c, area: clues[r][c] });
+            sumAreas += clues[r][c];
+          }
+        }
+      }
+
+      if (clueList.length === 0) {
+        setStatusChip('Vui lòng nhập ít nhất 1 số manh mối', 'error');
+        return;
+      }
+      if (sumAreas !== rows * cols) {
+        setStatusChip(`Tổng diện tích (${sumAreas}) ≠ số ô lưới (${rows * cols})`, 'error');
+        return;
+      }
+
+      const candidatesByClue = clueList.map(cl => {
+        const list = [];
+        for (let h = 1; h <= rows; h++) {
+          if (cl.area % h !== 0) continue;
+          const w = cl.area / h;
+          if (w > cols) continue;
+          for (let r1 = Math.max(0, cl.r - h + 1); r1 <= Math.min(rows - h, cl.r); r1++) {
+            for (let c1 = Math.max(0, cl.c - w + 1); c1 <= Math.min(cols - w, cl.c); c1++) {
+              const r2 = r1 + h - 1;
+              const c2 = c1 + w - 1;
+              let otherClue = false;
+              for (let rr = r1; rr <= r2 && !otherClue; rr++) {
+                for (let cc = c1; cc <= c2; cc++) {
+                  if ((rr !== cl.r || cc !== cl.c) && clues[rr][cc] > 0) {
+                    otherClue = true;
+                    break;
+                  }
+                }
+              }
+              if (!otherClue) list.push({ clueId: cl.id, r1, c1, r2, c2, area: cl.area });
+            }
+          }
+        }
+        return list;
+      });
+
+      if (candidatesByClue.some(c => c.length === 0)) {
+        setStatusChip('Không tồn tại hình chữ nhật hợp lệ cho một số ô manh mối', 'error');
+        return;
+      }
+
+      const used = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const chosen = [];
+      let steps = 0;
+
+      function backtrack() {
+        if (++steps > 250000) return false;
+        let fr = -1, fc = -1;
+        for (let r = 0; r < rows && fr === -1; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (!used[r][c]) { fr = r; fc = c; break; }
+          }
+        }
+        if (fr === -1) return chosen.length === clueList.length;
+
+        const usedClueIds = new Set(chosen.map(x => x.clueId));
+        const options = [];
+        for (let i = 0; i < clueList.length; i++) {
+          if (usedClueIds.has(i)) continue;
+          for (const rect of candidatesByClue[i]) {
+            if (fr >= rect.r1 && fr <= rect.r2 && fc >= rect.c1 && fc <= rect.c2) {
+              let free = true;
+              for (let rr = rect.r1; rr <= rect.r2 && free; rr++) {
+                for (let cc = rect.c1; cc <= rect.c2; cc++) {
+                  if (used[rr][cc]) free = false;
+                }
+              }
+              if (free) options.push(rect);
+            }
+          }
+        }
+
+        for (const rect of options) {
+          for (let rr = rect.r1; rr <= rect.r2; rr++) {
+            for (let cc = rect.c1; cc <= rect.c2; cc++) used[rr][cc] = true;
+          }
+          chosen.push(rect);
+          if (backtrack()) return true;
+          chosen.pop();
+          for (let rr = rect.r1; rr <= rect.r2; rr++) {
+            for (let cc = rect.c1; cc <= rect.c2; cc++) used[rr][cc] = false;
+          }
+        }
+        return false;
+      }
+
+      const ok = backtrack();
+      if (!ok) {
+        setStatusChip('Không tìm thấy cách phân hoạch hợp lệ', 'error');
+        return;
+      }
+
+      shikakuState.rectangles = chosen.map((rect, idx) => ({ ...rect, colorIdx: idx }));
+      renderShikakuBoard();
+      setStatusChip(`Đã chia thành công ${chosen.length} hình chữ nhật`, 'solved');
+
+      const summaryList = chosen
+        .map((r, idx) => `<li>Vùng ${idx + 1} (diện tích ${r.area}): từ hàng ${r.r1 + 1}, cột ${r.c1 + 1} đến hàng ${r.r2 + 1}, cột ${r.c2 + 1}.</li>`)
+        .join('');
+
+      dispatchReasoning(
+        { puzzle: 'Shikaku', dimensions: `${rows}x${cols}`, clues },
+        `<p>Thuật toán phân tích ước số của từng diện tích và phủ kín ô trống đầu tiên bằng quay lui ràng buộc:</p><ul class="list-disc pl-4 space-y-1 mt-1">${summaryList}</ul>`
+      );
+    }
+
+    /* ============================================================================
+       5. MODE B: KAKURO (Ô SỐ TỔNG CHÉO)
+       ============================================================================ */
+    let kakuroState = {
+      rows: 5,
+      cols: 5,
+      grid: []
+    };
+
+    function initKakuro() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Kích thước bảng (3–20):</span>
+          <div class="flex items-center gap-1.5 font-mono tabular-nums">
+            <input id="kak-rows" type="number" min="3" max="20" value="${kakuroState.rows}" onchange="resizeKakuro()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+            <span class="text-cyan-ice">×</span>
+            <input id="kak-cols" type="number" min="3" max="20" value="${kakuroState.cols}" onchange="resizeKakuro()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-navy-abyss/90 hairline-border text-[11px] text-cyan-ice space-y-1">
+          <div><span class="font-mono text-white">Cú pháp nhập thông minh:</span></div>
+          <div>• Gõ <span class="font-mono text-cyan-sky">17/24</span> → tổng dọc 17 (dưới-trái), tổng ngang 24 (trên-phải).</div>
+          <div>• Gõ <span class="font-mono text-cyan-sky">/16</span> → chỉ tổng ngang; <span class="font-mono text-cyan-sky">23/</span> → chỉ tổng dọc; <span class="font-mono text-cyan-sky">/</span> → ô chặn.</div>
+        </div>
+      `;
+
+      if (!kakuroState.grid.length) {
+        loadKakuroPreset();
+      } else {
+        renderKakuroBoard();
+      }
+    }
+
+    function resizeKakuro() {
+      const r = Math.max(3, Math.min(20, parseInt(document.getElementById('kak-rows').value, 10) || 5));
+      const c = Math.max(3, Math.min(20, parseInt(document.getElementById('kak-cols').value, 10) || 5));
+      kakuroState.rows = r;
+      kakuroState.cols = c;
+      if (appState.appMode === 'create') {
+        generateKakuroPuzzle();
+      } else {
+        resetKakuro();
+      }
+    }
+
+    function resetKakuro() {
+      const { rows, cols } = kakuroState;
+      kakuroState.grid = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) =>
+          (r === 0 || c === 0)
+            ? { type: 'clue', down: null, across: null }
+            : { type: 'white', value: 0, solved: 0 }
+        )
+      );
+      renderKakuroBoard();
+    }
+
+    function generateKakuroPuzzle() {
+      const rows = Math.max(4, Math.min(8, kakuroState.rows));
+      const cols = Math.max(4, Math.min(8, kakuroState.cols));
+      kakuroState.rows = rows;
+      kakuroState.cols = cols;
+      const rIn = document.getElementById('kak-rows');
+      const cIn = document.getElementById('kak-cols');
+      if (rIn) rIn.value = rows;
+      if (cIn) cIn.value = cols;
+
+      const isClue = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => r === 0 || c === 0)
+      );
+      for (let r = 2; r < rows - 1; r += 2) {
+        for (let c = 2; c < cols - 1; c += 2) {
+          if (Math.random() < 0.45) isClue[r][c] = true;
+        }
+      }
+
+      const vals = Array.from({ length: rows }, () => Array(cols).fill(0));
+      const whites = [];
+      for (let r = 1; r < rows; r++) {
+        for (let c = 1; c < cols; c++) {
+          if (!isClue[r][c]) whites.push([r, c]);
+        }
+      }
+
+      function validDigit(r, c, d) {
+        for (let cc = c - 1; cc >= 1 && !isClue[r][cc]; cc--) {
+          if (vals[r][cc] === d) return false;
+        }
+        for (let rr = r - 1; rr >= 1 && !isClue[rr][c]; rr--) {
+          if (vals[rr][c] === d) return false;
+        }
+        return true;
+      }
+
+      function fillWhites(idx) {
+        if (idx === whites.length) return true;
+        const [r, c] = whites[idx];
+        const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+        for (const d of digits) {
+          if (validDigit(r, c, d)) {
+            vals[r][c] = d;
+            if (fillWhites(idx + 1)) return true;
+            vals[r][c] = 0;
+          }
+        }
+        return false;
+      }
+
+      fillWhites(0);
+
+      const grid = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => {
+          if (!isClue[r][c]) {
+            return { type: 'white', value: 0, solved: 0, answer: vals[r][c], checkState: null };
+          }
+          let acrossSum = 0, acrossLen = 0;
+          for (let cc = c + 1; cc < cols && !isClue[r][cc]; cc++) {
+            acrossSum += vals[r][cc];
+            acrossLen++;
+          }
+          let downSum = 0, downLen = 0;
+          for (let rr = r + 1; rr < rows && !isClue[rr][c]; rr++) {
+            downSum += vals[rr][c];
+            downLen++;
+          }
+          return {
+            type: 'clue',
+            down: downLen > 0 ? downSum : null,
+            across: acrossLen > 0 ? acrossSum : null
+          };
+        })
+      );
+
+      kakuroState.grid = grid;
+      setStatusChip(`Đã tạo đề Kakuro ${rows}×${cols} (${whites.length} ô điền)`, 'neutral');
+      renderKakuroBoard();
+    }
+
+    function checkKakuro() {
+      const { rows, cols, grid } = kakuroState;
+      let filled = 0, totalWhite = 0, errors = 0;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = grid[r][c];
+          if (cell.type !== 'white') continue;
+          totalWhite++;
+          const v = cell.value || cell.solved;
+          if (v > 0) {
+            filled++;
+            if (cell.answer && v !== cell.answer) {
+              cell.checkState = 'wrong';
+              errors++;
+            } else {
+              cell.checkState = 'ok';
+            }
+          } else {
+            cell.checkState = null;
+          }
+        }
+      }
+
+      renderKakuroBoard();
+      if (filled === totalWhite && errors === 0) {
+        setStatusChip(`Chính xác! Hoàn thành toàn bộ ${totalWhite} ô Kakuro`, 'solved');
+      } else {
+        setStatusChip(`Đã điền ${filled}/${totalWhite} ô · Sai lệch: ${errors}`, 'error');
+      }
+    }
+
+    function loadKakuroPreset() {
+      kakuroState.rows = 5;
+      kakuroState.cols = 5;
+      const rIn = document.getElementById('kak-rows');
+      const cIn = document.getElementById('kak-cols');
+      if (rIn) rIn.value = 5;
+      if (cIn) cIn.value = 5;
+
+      const C = (down, across) => ({ type: 'clue', down, across });
+      const W = () => ({ type: 'white', value: 0, solved: 0 });
+
+      kakuroState.grid = [
+        [C(null, null), C(23, null), C(30, null), C(null, null), C(null, null)],
+        [C(null, 16),   W(),         W(),         C(17, null),   C(24, null)],
+        [C(null, 17),   W(),         W(),         W(),           W()],
+        [C(null, 35),   W(),         W(),         W(),           W()],
+        [C(null, null), C(null, 7),  W(),         W(),           C(null, null)]
+      ];
+      renderKakuroBoard();
+    }
+
+    function handleKakuroCellInput(r, c, raw) {
+      const val = raw.trim();
+      if (val.includes('/')) {
+        const parts = val.split('/');
+        const down = parts[0].trim() ? parseInt(parts[0].trim(), 10) : null;
+        const across = parts[1].trim() ? parseInt(parts[1].trim(), 10) : null;
+        kakuroState.grid[r][c] = {
+          type: 'clue',
+          down: !isNaN(down) ? down : null,
+          across: !isNaN(across) ? across : null
+        };
+      } else if (val === '' || val === '0') {
+        kakuroState.grid[r][c] = {
+          ...kakuroState.grid[r][c],
+          type: 'white',
+          value: 0,
+          solved: 0,
+          checkState: null
+        };
+      } else {
+        const num = parseInt(val, 10);
+        if (!isNaN(num) && num >= 1 && num <= 9) {
+          kakuroState.grid[r][c] = {
+            ...kakuroState.grid[r][c],
+            type: 'white',
+            value: num,
+            solved: 0,
+            checkState: null
+          };
+        }
+      }
+      renderKakuroBoard();
+    }
+
+    function editKakuroClueCell(r, c) {
+      const cell = kakuroState.grid[r][c];
+      const currentStr = `${cell.down || ''}/${cell.across || ''}`;
+      kakuroState.grid[r][c] = { type: 'white', value: 0, solved: 0, tempPrompt: currentStr };
+      renderKakuroBoard();
+    }
+
+    function renderKakuroBoard() {
+      const stage = document.getElementById('board-stage');
+      const { rows, cols, grid } = kakuroState;
+      const maxDim = Math.max(rows, cols);
+      const cellPx = maxDim > 14 ? 32 : maxDim > 10 ? 40 : maxDim > 7 ? 48 : 58;
+
+      let html = `
+        <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/55 bg-navy-abyss"
+             style="grid-template-columns: repeat(${cols}, ${cellPx}px);">
+      `;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = grid[r][c];
+          if (cell.type === 'clue') {
+            html += `
+              <div onclick="editKakuroClueCell(${r}, ${c})"
+                   title="Bấm để chỉnh sửa ô gợi ý (ví dụ 17/24)"
+                   style="width:${cellPx}px; height:${cellPx}px;"
+                   class="craft-transition kakuro-clue-cell relative border-t border-l border-[rgba(216,243,252,0.22)] cursor-pointer select-none font-mono tabular-nums">
+                ${cell.across ? `<span class="absolute top-1 right-1.5 text-[11px] font-semibold text-cyan-frost leading-none">${cell.across}</span>` : ''}
+                ${cell.down ? `<span class="absolute bottom-1 left-1.5 text-[11px] font-semibold text-cyan-frost leading-none">${cell.down}</span>` : ''}
+              </div>
+            `;
+          } else {
+            const isSolvedFill = cell.value === 0 && cell.solved > 0;
+            const showVal = cell.value > 0 ? cell.value : (cell.solved > 0 ? cell.solved : '');
+            let textCls = cell.value > 0 ? 'text-white font-semibold' : 'text-cyan-sky font-semibold';
+            let cellBg = 'bg-navy-matte hover:bg-cobalt/20';
+            if (cell.checkState === 'wrong') {
+              textCls = 'text-amber-earth font-semibold';
+              cellBg = 'bg-[#3D2516]';
+            } else if (cell.checkState === 'ok') {
+              textCls = 'text-[#6EE7B7] font-semibold';
+            }
+            const revealCls = isSolvedFill ? 'cell-solve-reveal' : '';
+            const delayStyle = isSolvedFill ? `--cell-delay: ${(r * cols + c) * 18}ms;` : '';
+            html += `
+              <div style="width:${cellPx}px; height:${cellPx}px; ${delayStyle}"
+                   class="craft-transition relative ${cellBg} border-t border-l border-[rgba(216,243,252,0.22)] ${revealCls}">
+                <input type="text" maxlength="6"
+                       value="${showVal}"
+                       placeholder="${cell.tempPrompt || ''}"
+                       onchange="handleKakuroCellInput(${r}, ${c}, this.value)"
+                       aria-label="Ô Kakuro ${r + 1},${c + 1}"
+                       class="craft-transition w-full h-full bg-transparent text-center font-mono tabular-nums ${cellPx < 42 ? 'text-sm' : 'text-lg'} ${textCls} focus:bg-cobalt/35 focus:outline-none" />
+              </div>
+            `;
+          }
+        }
+      }
+      html += `</div>`;
+      stage.innerHTML = html;
+    }
+
+    function solveKakuro() {
+      const { rows, cols, grid } = kakuroState;
+      const whiteCells = [];
+      const whiteIndexMap = Array.from({ length: rows }, () => Array(cols).fill(-1));
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (grid[r][c].type === 'white') {
+            whiteIndexMap[r][c] = whiteCells.length;
+            whiteCells.push({ r, c, fixed: grid[r][c].value || 0 });
+          }
+        }
+      }
+
+      if (whiteCells.length === 0) {
+        setStatusChip('Không có ô trắng nào để điền', 'error');
+        return;
+      }
+
+      const runs = [];
+      const cellRuns = Array.from({ length: whiteCells.length }, () => []);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = grid[r][c];
+          if (cell.type !== 'clue') continue;
+          if (cell.across && cell.across > 0) {
+            const members = [];
+            for (let cc = c + 1; cc < cols && grid[r][cc].type === 'white'; cc++) {
+              members.push(whiteIndexMap[r][cc]);
+            }
+            if (members.length > 0) {
+              const runId = runs.length;
+              runs.push({ target: cell.across, members, curSum: 0, usedMask: 0, assigned: 0 });
+              members.forEach(m => cellRuns[m].push(runId));
+            }
+          }
+          if (cell.down && cell.down > 0) {
+            const members = [];
+            for (let rr = r + 1; rr < rows && grid[rr][c].type === 'white'; rr++) {
+              members.push(whiteIndexMap[rr][c]);
+            }
+            if (members.length > 0) {
+              const runId = runs.length;
+              runs.push({ target: cell.down, members, curSum: 0, usedMask: 0, assigned: 0 });
+              members.forEach(m => cellRuns[m].push(runId));
+            }
+          }
+        }
+      }
+
+      const vals = new Array(whiteCells.length).fill(0);
+      let steps = 0;
+
+      function canAssign(idx, digit) {
+        const bit = 1 << digit;
+        for (const rId of cellRuns[idx]) {
+          const run = runs[rId];
+          if (run.usedMask & bit) return false;
+          const nextSum = run.curSum + digit;
+          const rem = run.members.length - (run.assigned + 1);
+          if (nextSum > run.target) return false;
+          if (rem === 0 && nextSum !== run.target) return false;
+          const minRem = (rem * (rem + 1)) / 2;
+          const maxRem = rem * 9 - (rem * (rem - 1)) / 2;
+          if (nextSum + minRem > run.target || nextSum + maxRem < run.target) return false;
+        }
+        return true;
+      }
+
+      function assign(idx, digit) {
+        vals[idx] = digit;
+        const bit = 1 << digit;
+        for (const rId of cellRuns[idx]) {
+          runs[rId].curSum += digit;
+          runs[rId].usedMask |= bit;
+          runs[rId].assigned += 1;
+        }
+      }
+
+      function unassign(idx, digit) {
+        vals[idx] = 0;
+        const bit = 1 << digit;
+        for (const rId of cellRuns[idx]) {
+          runs[rId].curSum -= digit;
+          runs[rId].usedMask &= ~bit;
+          runs[rId].assigned -= 1;
+        }
+      }
+
+      function dfs(idx) {
+        if (++steps > 350000) return false;
+        if (idx === whiteCells.length) return true;
+        const fixed = whiteCells[idx].fixed;
+        const startD = fixed > 0 ? fixed : 1;
+        const endD = fixed > 0 ? fixed : 9;
+        for (let d = startD; d <= endD; d++) {
+          if (canAssign(idx, d)) {
+            assign(idx, d);
+            if (dfs(idx + 1)) return true;
+            unassign(idx, d);
+          }
+        }
+        return false;
+      }
+
+      if (!dfs(0)) {
+        setStatusChip('Không tìm thấy nghiệm Kakuro thỏa mãn các tổng gợi ý', 'error');
+        return;
+      }
+
+      whiteCells.forEach((wc, idx) => {
+        if (grid[wc.r][wc.c].value === 0) {
+          grid[wc.r][wc.c].solved = vals[idx];
+        }
+        grid[wc.r][wc.c].checkState = null;
+      });
+      renderKakuroBoard();
+      setStatusChip(`Đã giải xong ${whiteCells.length} ô Kakuro`, 'solved');
+
+      dispatchReasoning(
+        { puzzle: 'Kakuro', dimensions: `${rows}x${cols}`, runsCount: runs.length },
+        `<p>Đã phân tách ${runs.length} cụm tổng ngang/dọc và tìm nghiệm duy nhất bằng cắt tỉa cận trên/dưới tổng các chữ số phân biệt (1–9) trên ${whiteCells.length} ô trắng.</p>`
+      );
+    }
+
+    /* ============================================================================
+       6. MODE C: THÁP HÀ NỘI (TOWER OF HANOI)
+       ============================================================================ */
+    const HANOI_DISK_COLORS = [
+      '#60C1E5', '#3DA5D9', '#0077B6', '#D99B52', '#4CC38A',
+      '#8C9EFF', '#E07A88', '#A0E0EF', '#56CFE1', '#B8C0FF'
+    ];
+
+    let hanoiState = {
+      numDisks: 4,
+      pegs: [[4, 3, 2, 1], [], []],
+      selectedPeg: null,
+      liftedDisk: null,
+      moves: [],
+      stepIndex: 0,
+      playTimer: null,
+      moveCount: 0
+    };
+
+    function initHanoi() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Số lượng đĩa N (1–10):</span>
+          <input id="hanoi-n" type="number" min="1" max="10" value="${hanoiState.numDisks}" onchange="changeHanoiDisks(this.value)"
+                 class="w-16 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono tabular-nums text-white" />
+        </div>
+        <div class="flex items-center justify-between text-xs text-cyan-ice font-mono tabular-nums">
+          <span>Số bước tối thiểu:</span>
+          <span class="text-white">${Math.pow(2, hanoiState.numDisks) - 1} bước</span>
+        </div>
+        <p class="text-[11px] text-cyan-ice/85">Bấm vào cột nguồn để nhấc đĩa trên cùng, sau đó bấm cột đích để thả đĩa xuống.</p>
+      `;
+
+      renderHanoiBoard();
+    }
+
+    function changeHanoiDisks(val) {
+      stopHanoiPlayback();
+      const n = Math.max(1, Math.min(10, parseInt(val, 10) || 4));
+      hanoiState.numDisks = n;
+      resetHanoi();
+      initHanoi();
+    }
+
+    function resetHanoi() {
+      stopHanoiPlayback();
+      const n = hanoiState.numDisks;
+      hanoiState.pegs = [
+        Array.from({ length: n }, (_, i) => n - i),
+        [],
+        []
+      ];
+      hanoiState.selectedPeg = null;
+      hanoiState.liftedDisk = null;
+      hanoiState.moves = [];
+      hanoiState.stepIndex = 0;
+      hanoiState.moveCount = 0;
+      renderHanoiBoard();
+    }
+
+    function loadHanoiPreset() {
+      hanoiState.numDisks = 4;
+      resetHanoi();
+      initHanoi();
+      setStatusChip('Đã nạp Tháp Hà Nội 4 đĩa', 'neutral');
+    }
+
+    function generateHanoiPuzzle() {
+      const choices = [3, 4, 5];
+      hanoiState.numDisks = choices[Math.floor(Math.random() * choices.length)];
+      resetHanoi();
+      initHanoi();
+      setStatusChip(`Thử thách Tháp Hà Nội ${hanoiState.numDisks} đĩa (Mục tiêu: ${Math.pow(2, hanoiState.numDisks) - 1} bước)`, 'neutral');
+    }
+
+    function checkHanoi() {
+      const { pegs, numDisks } = hanoiState;
+      const onPeg3 = pegs[2].length;
+      if (onPeg3 === numDisks) {
+        setStatusChip(`Chính xác! Đã chuyển đủ ${numDisks} đĩa sang Cột 3`, 'solved');
+      } else {
+        setStatusChip(`Cột 3 hiện có ${onPeg3}/${numDisks} đĩa — tiếp tục di chuyển`, 'error');
+      }
+    }
+
+    function handlePegClick(pegIdx) {
+      stopHanoiPlayback();
+      const { pegs, selectedPeg } = hanoiState;
+
+      if (selectedPeg === null) {
+        if (pegs[pegIdx].length === 0) return;
+        SoundFX.tap(pegs[pegIdx][pegs[pegIdx].length - 1]);
+        hanoiState.selectedPeg = pegIdx;
+        hanoiState.liftedDisk = pegs[pegIdx][pegs[pegIdx].length - 1];
+        renderHanoiBoard();
+        return;
+      }
+
+      if (selectedPeg === pegIdx) {
+        SoundFX.tap(0);
+        hanoiState.selectedPeg = null;
+        hanoiState.liftedDisk = null;
+        renderHanoiBoard();
+        return;
+      }
+
+      const movingDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
+      const targetTop = pegs[pegIdx].length > 0 ? pegs[pegIdx][pegs[pegIdx].length - 1] : Infinity;
+
+      if (movingDisk > targetTop) {
+        setStatusChip(`Vi phạm luật: Không thể đặt đĩa ${movingDisk} lên đĩa ${targetTop}`, 'error');
+        return;
+      }
+
+      SoundFX.tap(movingDisk + 2);
+      pegs[selectedPeg].pop();
+      pegs[pegIdx].push(movingDisk);
+      hanoiState.moveCount += 1;
+      hanoiState.selectedPeg = null;
+      hanoiState.liftedDisk = null;
+      renderHanoiBoard();
+
+      if (pegs[2].length === hanoiState.numDisks) {
+        setStatusChip(`Hoàn thành chuyển ${hanoiState.numDisks} đĩa trong ${hanoiState.moveCount} bước`, 'solved');
+      } else {
+        setStatusChip(`Đã chuyển đĩa ${movingDisk} từ Cột ${selectedPeg + 1} → Cột ${pegIdx + 1}`, 'neutral');
+      }
+    }
+
+    function renderHanoiBoard() {
+      const stage = document.getElementById('board-stage');
+      const { numDisks, pegs, selectedPeg, moves, stepIndex, playTimer } = hanoiState;
+      const pegHeight = Math.max(200, numDisks * 24 + 54);
+
+      let pegsHtml = `<div class="w-full max-w-2xl grid grid-cols-3 gap-3 sm:gap-5 pt-6">`;
+
+      for (let p = 0; p < 3; p++) {
+        const isSelected = selectedPeg === p;
+        pegsHtml += `
+          <div onclick="handlePegClick(${p})"
+               class="craft-transition cursor-pointer rounded-xl bg-navy-abyss/90 hover:bg-cobalt/20 hairline-border ${isSelected ? 'border-cyan-sky bg-cobalt/20' : ''} p-3 flex flex-col items-center justify-end relative"
+               style="height: ${pegHeight}px;">
+            <div class="w-1.5 rounded-t-full bg-cyan-ice/35 absolute bottom-9" style="height: ${pegHeight - 62}px;"></div>
+
+            <div class="relative z-10 w-full flex flex-col-reverse items-center gap-1 mb-1">
+              ${pegs[p].map((diskSize, idx) => {
+                const isTop = idx === pegs[p].length - 1;
+                const lifted = isSelected && isTop ? 'is-lifted' : '';
+                const widthPct = Math.round(28 + (diskSize / Math.max(1, numDisks)) * 68);
+                const color = HANOI_DISK_COLORS[(diskSize - 1) % HANOI_DISK_COLORS.length];
+                return `
+                  <div style="width: ${widthPct}%; background-color: ${color};"
+                       class="hanoi-disk ${lifted} h-5 rounded-md flex items-center justify-center font-mono tabular-nums text-[11px] font-semibold text-navy-abyss border border-white/40">
+                    ${diskSize}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-cyan-ice/55"></div>
+            <div class="mt-1.5 text-xs font-mono text-cyan-frost">Cột ${p + 1}</div>
+          </div>
+        `;
+      }
+      pegsHtml += `</div>`;
+
+      let playbackHtml = '';
+      if (moves.length > 0) {
+        const curMove = stepIndex > 0 ? moves[stepIndex - 1] : null;
+        const caption = curMove
+          ? `Bước ${stepIndex}/${moves.length}: Chuyển đĩa ${curMove.disk} từ Cột ${curMove.from + 1} → Cột ${curMove.to + 1}`
+          : `Sẵn sàng mô phỏng ${moves.length} bước tối ưu`;
+
+        playbackHtml = `
+          <div class="w-full max-w-2xl mt-4 p-3.5 rounded-xl bg-navy-abyss/90 hairline-border flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="text-xs font-mono tabular-nums text-cyan-sky">${caption}</div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="stepHanoiBackward()" class="craft-transition p-2 rounded-lg bg-navy-matte hover:bg-cobalt text-white hairline-border" title="Lùi 1 bước">
+                <i data-lucide="skip-back" class="w-4 h-4"></i>
+              </button>
+              <button onclick="toggleHanoiPlayback()" class="craft-transition px-3 py-1.5 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs font-medium flex items-center gap-1.5 border border-white/50">
+                <i data-lucide="${playTimer ? 'pause' : 'play'}" class="w-4 h-4"></i>
+                <span>${playTimer ? 'Tạm dừng' : 'Chạy tự động'}</span>
+              </button>
+              <button onclick="stepHanoiForward()" class="craft-transition p-2 rounded-lg bg-navy-matte hover:bg-cobalt text-white hairline-border" title="Tiến 1 bước">
+                <i data-lucide="skip-forward" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full max-w-2xl mt-3 max-h-36 overflow-y-auto rounded-xl bg-navy-abyss/90 hairline-border p-3 grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs font-mono tabular-nums">
+            ${moves.map((m, i) => `
+              <div class="px-2 py-1 rounded ${i + 1 === stepIndex ? 'bg-cobalt text-white' : 'text-cyan-ice/85'}">
+                Bước ${i + 1}: Đĩa ${m.disk} (Cột ${m.from + 1} → Cột ${m.to + 1})
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      stage.innerHTML = pegsHtml + playbackHtml;
+      lucide.createIcons();
+    }
+
+    function solveHanoi() {
+      stopHanoiPlayback();
+      const n = hanoiState.numDisks;
+      const moveList = [];
+
+      function buildMoves(k, from, to, aux) {
+        if (k === 0) return;
+        buildMoves(k - 1, from, aux, to);
+        moveList.push({ disk: k, from, to });
+        buildMoves(k - 1, aux, to, from);
+      }
+
+      buildMoves(n, 0, 2, 1);
+
+      hanoiState.pegs = [Array.from({ length: n }, (_, i) => n - i), [], []];
+      hanoiState.selectedPeg = null;
+      hanoiState.moves = moveList;
+      hanoiState.stepIndex = 0;
+
+      setStatusChip(`Tìm thấy lộ trình tối ưu ${moveList.length} bước`, 'solved');
+      renderHanoiBoard();
+      toggleHanoiPlayback();
+
+      dispatchReasoning(
+        { puzzle: 'Tower of Hanoi', disks: n, optimalSteps: moveList.length },
+        `<p>Thuật toán đệ quy chia để trị chuyển ${n - 1} đĩa trên sang Cột 2 trung gian, chuyển đĩa đáy ${n} sang Cột 3, rồi chuyển ${n - 1} đĩa từ Cột 2 sang Cột 3. Tổng số bước = 2<sup>${n}</sup> - 1 = ${moveList.length}.</p>`
+      );
+    }
+
+    function stepHanoiForward() {
+      const { moves, stepIndex, pegs } = hanoiState;
+      if (stepIndex >= moves.length) {
+        stopHanoiPlayback();
+        return;
+      }
+      const m = moves[stepIndex];
+      hanoiState.selectedPeg = m.from;
+      renderHanoiBoard();
+
+      setTimeout(() => {
+        if (pegs[m.from][pegs[m.from].length - 1] === m.disk) {
+          pegs[m.from].pop();
+          pegs[m.to].push(m.disk);
+        }
+        hanoiState.selectedPeg = null;
+        hanoiState.stepIndex += 1;
+        renderHanoiBoard();
+        if (hanoiState.stepIndex >= moves.length) {
+          stopHanoiPlayback();
+          setStatusChip(`Đã hoàn tất mô phỏng ${moves.length} bước`, 'solved');
+        }
+      }, 150);
+    }
+
+    function stepHanoiBackward() {
+      stopHanoiPlayback();
+      const { moves, stepIndex, pegs } = hanoiState;
+      if (stepIndex <= 0) return;
+      const m = moves[stepIndex - 1];
+      pegs[m.to].pop();
+      pegs[m.from].push(m.disk);
+      hanoiState.stepIndex -= 1;
+      hanoiState.selectedPeg = null;
+      renderHanoiBoard();
+    }
+
+    function toggleHanoiPlayback() {
+      if (hanoiState.playTimer) {
+        stopHanoiPlayback();
+        renderHanoiBoard();
+        return;
+      }
+      if (hanoiState.stepIndex >= hanoiState.moves.length) {
+        const n = hanoiState.numDisks;
+        hanoiState.pegs = [Array.from({ length: n }, (_, i) => n - i), [], []];
+        hanoiState.stepIndex = 0;
+      }
+      hanoiState.playTimer = setInterval(() => {
+        if (hanoiState.stepIndex >= hanoiState.moves.length) {
+          stopHanoiPlayback();
+          renderHanoiBoard();
+          return;
+        }
+        stepHanoiForward();
+      }, 480);
+      renderHanoiBoard();
+    }
+
+    function stopHanoiPlayback() {
+      if (hanoiState.playTimer) {
+        clearInterval(hanoiState.playTimer);
+        hanoiState.playTimer = null;
+      }
+    }
+
+    /* ============================================================================
+       7. MODE D: DÒ TÌM MẬT MÃ (CODEBREAKER / MASTERMIND)
+       ============================================================================ */
+    let codebreakerState = {
+      numRows: 5,
+      codeLen: 3,
+      allowDuplicates: false,
+      rows: [],
+      solvedCode: null,
+      secretCode: null,
+      userGuess: []
+    };
+
+    function initCodebreaker() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-cyan-ice mb-1">Số hàng manh mối (M)</label>
+            <input id="cb-rows" type="number" min="1" max="12" value="${codebreakerState.numRows}" onchange="resizeCodebreaker()"
+                   class="w-full px-2.5 py-1.5 rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono tabular-nums text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-cyan-ice mb-1">Số chữ số mật mã (L)</label>
+            <input id="cb-len" type="number" min="2" max="6" value="${codebreakerState.codeLen}" onchange="resizeCodebreaker()"
+                   class="w-full px-2.5 py-1.5 rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm font-mono tabular-nums text-white" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
+          <input id="cb-dup" type="checkbox" ${codebreakerState.allowDuplicates ? 'checked' : ''} onchange="toggleCodebreakerDup(this.checked)"
+                 class="w-4 h-4 rounded accent-[#60C1E5]" />
+          <span class="text-xs text-ivory/90">Cho phép trùng chữ số trong mật mã</span>
+        </label>
+      `;
+
+      if (!codebreakerState.rows.length) {
+        loadCodebreakerPreset();
+      } else {
+        renderCodebreakerBoard();
+      }
+    }
+
+    function resizeCodebreaker() {
+      const m = Math.max(1, Math.min(12, parseInt(document.getElementById('cb-rows').value, 10) || 5));
+      const l = Math.max(2, Math.min(6, parseInt(document.getElementById('cb-len').value, 10) || 3));
+      codebreakerState.numRows = m;
+      codebreakerState.codeLen = l;
+      if (appState.appMode === 'create') {
+        generateCodebreakerPuzzle();
+      } else {
+        resetCodebreaker();
+      }
+    }
+
+    function toggleCodebreakerDup(checked) {
+      codebreakerState.allowDuplicates = checked;
+      codebreakerState.solvedCode = null;
+      renderCodebreakerBoard();
+    }
+
+    function resetCodebreaker() {
+      const { numRows, codeLen } = codebreakerState;
+      codebreakerState.rows = Array.from({ length: numRows }, () => ({
+        digits: Array(codeLen).fill(''),
+        exact: 0,
+        misplaced: 0
+      }));
+      codebreakerState.solvedCode = null;
+      codebreakerState.secretCode = null;
+      codebreakerState.userGuess = Array(codeLen).fill('');
+      renderCodebreakerBoard();
+    }
+
+    function generateCodebreakerPuzzle() {
+      const { numRows, codeLen, allowDuplicates } = codebreakerState;
+      const secret = [];
+      const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      for (let i = 0; i < codeLen; i++) {
+        if (allowDuplicates) {
+          secret.push(Math.floor(Math.random() * 10));
+        } else {
+          const idx = Math.floor(Math.random() * pool.length);
+          secret.push(pool.splice(idx, 1)[0]);
+        }
+      }
+
+      const rows = [];
+      for (let r = 0; r < numRows; r++) {
+        const guess = [];
+        const rowPool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        for (let i = 0; i < codeLen; i++) {
+          if (Math.random() < 0.38) {
+            guess.push(secret[Math.floor(Math.random() * codeLen)]);
+          } else if (allowDuplicates) {
+            guess.push(Math.floor(Math.random() * 10));
+          } else {
+            const idx = Math.floor(Math.random() * rowPool.length);
+            guess.push(rowPool.splice(idx, 1)[0]);
+          }
+        }
+        const ev = evaluateMastermindGuess(secret, guess);
+        rows.push({
+          digits: guess.map(String),
+          exact: ev.exact,
+          misplaced: ev.misplaced
+        });
+      }
+
+      codebreakerState.secretCode = secret;
+      codebreakerState.rows = rows;
+      codebreakerState.solvedCode = null;
+      codebreakerState.userGuess = Array(codeLen).fill('');
+      setStatusChip(`Đã tạo mật mã bí mật ${codeLen} chữ số (${numRows} manh mối)`, 'neutral');
+      renderCodebreakerBoard();
+    }
+
+    function handleCbUserGuessInput(colIdx, val) {
+      const clean = val.replace(/[^0-9]/g, '').slice(-1);
+      codebreakerState.userGuess[colIdx] = clean;
+    }
+
+    function checkCodebreaker() {
+      const { codeLen, userGuess, secretCode, rows } = codebreakerState;
+      if (userGuess.some(d => d === '')) {
+        setStatusChip(`Vui lòng nhập đủ ${codeLen} chữ số mật mã của bạn`, 'error');
+        return;
+      }
+      const guessArr = userGuess.map(d => parseInt(d, 10));
+      if (secretCode && guessArr.every((d, i) => d === secretCode[i])) {
+        codebreakerState.solvedCode = [...secretCode];
+        renderCodebreakerBoard();
+        setStatusChip(`Chính xác! Mật mã bí mật là ${secretCode.join(' ')}`, 'solved');
+        return;
+      }
+
+      const validRows = rows.filter(r => r.digits.every(d => d !== ''));
+      const satisfiesAll = validRows.every(r => {
+        const ev = evaluateMastermindGuess(guessArr, r.digits.map(Number));
+        return ev.exact === r.exact && ev.misplaced === r.misplaced;
+      });
+      if (satisfiesAll && validRows.length > 0) {
+        codebreakerState.solvedCode = [...guessArr];
+        renderCodebreakerBoard();
+        setStatusChip(`Chính xác! Dãy ${guessArr.join(' ')} thỏa mãn toàn bộ manh mối`, 'solved');
+      } else {
+        setStatusChip(`Chưa khớp — thử đối chiếu lại các chỉ số Đúng / Sai vị trí`, 'error');
+      }
+    }
+
+    function loadCodebreakerPreset() {
+      codebreakerState.numRows = 5;
+      codebreakerState.codeLen = 3;
+      codebreakerState.allowDuplicates = false;
+      const rIn = document.getElementById('cb-rows');
+      const lIn = document.getElementById('cb-len');
+      const dIn = document.getElementById('cb-dup');
+      if (rIn) rIn.value = 5;
+      if (lIn) lIn.value = 3;
+      if (dIn) dIn.checked = false;
+
+      codebreakerState.rows = [
+        { digits: ['6', '8', '2'], exact: 1, misplaced: 0 },
+        { digits: ['6', '1', '4'], exact: 0, misplaced: 1 },
+        { digits: ['2', '0', '6'], exact: 0, misplaced: 2 },
+        { digits: ['7', '3', '8'], exact: 0, misplaced: 0 },
+        { digits: ['7', '8', '0'], exact: 0, misplaced: 1 }
+      ];
+      codebreakerState.solvedCode = null;
+      renderCodebreakerBoard();
+    }
+
+    function handleCbDigitInput(rowIdx, colIdx, val) {
+      const clean = val.replace(/[^0-9]/g, '').slice(-1);
+      codebreakerState.rows[rowIdx].digits[colIdx] = clean;
+      codebreakerState.solvedCode = null;
+    }
+
+    function handleCbMetaInput(rowIdx, field, val) {
+      const num = Math.max(0, Math.min(codebreakerState.codeLen, parseInt(val, 10) || 0));
+      codebreakerState.rows[rowIdx][field] = num;
+      codebreakerState.solvedCode = null;
+    }
+
+    function renderCodebreakerBoard() {
+      const stage = document.getElementById('board-stage');
+      const { rows, codeLen, solvedCode } = codebreakerState;
+
+      let resultBanner = '';
+      if (solvedCode) {
+        resultBanner = `
+          <div class="w-full max-w-xl mb-5 p-4 rounded-xl bg-navy-abyss border border-cyan-sky flex items-center justify-between">
+            <div>
+              <div class="text-xs font-medium text-cyan-frost">Mật mã bí mật tìm được</div>
+              <div class="text-[11px] text-cyan-ice mt-0.5">Khớp 100% toàn bộ manh mối</div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${solvedCode.map(d => `
+                <div class="w-11 h-12 rounded-lg bg-cobalt/40 border border-cyan-sky flex items-center justify-center font-mono tabular-nums text-xl font-semibold text-cyan-sky">
+                  ${d}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      let userInputBanner = '';
+      if (appState.appMode === 'create' && !solvedCode) {
+        userInputBanner = `
+          <div class="w-full max-w-xl mb-4 p-4 rounded-xl bg-navy-abyss border border-[#4CC38A]/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-medium text-white">Nhập dãy mật mã bạn suy luận</div>
+              <div class="text-[11px] text-cyan-ice mt-0.5">Điền ${codeLen} chữ số rồi nhấn Check để kiểm tra</div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${Array.from({ length: codeLen }, (_, idx) => `
+                <input type="text" inputmode="numeric" maxlength="1"
+                       value="${codebreakerState.userGuess[idx] || ''}"
+                       onchange="handleCbUserGuessInput(${idx}, this.value)"
+                       class="w-11 h-12 rounded-lg bg-navy-matte border border-cyan-sky/60 text-center font-mono tabular-nums text-xl font-semibold text-cyan-sky focus:border-white focus:outline-none" />
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      let rowsHtml = `<div class="w-full max-w-xl space-y-2.5">`;
+      rows.forEach((row, rIdx) => {
+        const clueDigits = row.digits.map(d => (d === '' ? null : parseInt(d, 10)));
+        const highlightTypes = new Array(codeLen).fill('none');
+        if (solvedCode && clueDigits.every(d => d !== null)) {
+          const secUsed = new Array(codeLen).fill(false);
+          for (let i = 0; i < codeLen; i++) {
+            if (clueDigits[i] === solvedCode[i]) {
+              highlightTypes[i] = 'exact';
+              secUsed[i] = true;
+            }
+          }
+          for (let i = 0; i < codeLen; i++) {
+            if (highlightTypes[i] !== 'none') continue;
+            for (let j = 0; j < codeLen; j++) {
+              if (!secUsed[j] && clueDigits[i] === solvedCode[j]) {
+                highlightTypes[i] = 'misplaced';
+                secUsed[j] = true;
+                break;
+              }
+            }
+          }
+        }
+
+        rowsHtml += `
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-xl bg-navy-abyss/90 hairline-border">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-cyan-ice w-5">#${rIdx + 1}</span>
+              ${Array.from({ length: codeLen }, (_, cIdx) => {
+                const hType = highlightTypes[cIdx];
+                const ringCls = hType === 'exact'
+                  ? 'border-cyan-sky bg-cobalt/40 text-cyan-sky'
+                  : hType === 'misplaced'
+                    ? 'border-amber-earth bg-[#3B2816] text-amber-earth'
+                    : 'hairline-border bg-navy-matte text-white';
+                return `
+                  <input type="text" inputmode="numeric" maxlength="1"
+                         value="${row.digits[cIdx]}"
+                         onchange="handleCbDigitInput(${rIdx}, ${cIdx}, this.value)"
+                         aria-label="Hàng ${rIdx + 1} số ${cIdx + 1}"
+                         class="craft-transition w-10 h-11 rounded-lg ${ringCls} text-center font-mono tabular-nums text-base font-semibold focus:border-cyan-sky focus:outline-none" />
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+              <label class="flex items-center gap-1.5 text-[11px] text-cyan-frost">
+                <span>Đúng vị trí</span>
+                <input type="number" min="0" max="${codeLen}" value="${row.exact}"
+                       onchange="handleCbMetaInput(${rIdx}, 'exact', this.value)"
+                       class="w-11 h-9 rounded-md bg-navy-matte hairline-border focus:border-cyan-sky focus:outline-none text-center font-mono tabular-nums text-sm text-cyan-sky font-semibold" />
+              </label>
+              <label class="flex items-center gap-1.5 text-[11px] text-cyan-frost">
+                <span>Sai vị trí</span>
+                <input type="number" min="0" max="${codeLen}" value="${row.misplaced}"
+                       onchange="handleCbMetaInput(${rIdx}, 'misplaced', this.value)"
+                       class="w-11 h-9 rounded-md bg-navy-matte hairline-border focus:border-cyan-sky focus:outline-none text-center font-mono tabular-nums text-sm text-amber-earth font-semibold" />
+              </label>
+            </div>
+          </div>
+        `;
+      });
+      rowsHtml += `</div>`;
+
+      stage.innerHTML = resultBanner + userInputBanner + rowsHtml;
+    }
+
+    function evaluateMastermindGuess(secret, guess) {
+      const L = secret.length;
+      let exact = 0, misplaced = 0;
+      const sUsed = new Array(L).fill(false);
+      const gUsed = new Array(L).fill(false);
+
+      for (let i = 0; i < L; i++) {
+        if (secret[i] === guess[i]) {
+          exact++;
+          sUsed[i] = true;
+          gUsed[i] = true;
+        }
+      }
+      for (let i = 0; i < L; i++) {
+        if (gUsed[i]) continue;
+        for (let j = 0; j < L; j++) {
+          if (!sUsed[j] && guess[i] === secret[j]) {
+            misplaced++;
+            sUsed[j] = true;
+            break;
+          }
+        }
+      }
+      return { exact, misplaced };
+    }
+
+    function solveCodebreaker() {
+      const { codeLen, allowDuplicates, rows } = codebreakerState;
+      const validRows = rows.filter(r => r.digits.every(d => d !== ''));
+      if (validRows.length === 0) {
+        setStatusChip('Vui lòng nhập đầy đủ chữ số cho ít nhất 1 hàng manh mối', 'error');
+        return;
+      }
+
+      const parsedClues = validRows.map(r => ({
+        guess: r.digits.map(d => parseInt(d, 10)),
+        exact: r.exact,
+        misplaced: r.misplaced
+      }));
+
+      const solutions = [];
+      const current = new Array(codeLen);
+
+      function search(pos, usedMask) {
+        if (solutions.length >= 10) return;
+        if (pos === codeLen) {
+          for (const clue of parsedClues) {
+            const ev = evaluateMastermindGuess(current, clue.guess);
+            if (ev.exact !== clue.exact || ev.misplaced !== clue.misplaced) return;
+          }
+          solutions.push([...current]);
+          return;
+        }
+        for (let d = 0; d <= 9; d++) {
+          if (!allowDuplicates && (usedMask & (1 << d))) continue;
+          current[pos] = d;
+          search(pos + 1, usedMask | (1 << d));
+        }
+      }
+
+      search(0, 0);
+
+      if (solutions.length === 0) {
+        setStatusChip('Không tồn tại mật mã nào thỏa mãn tất cả manh mối', 'error');
+        return;
+      }
+
+      codebreakerState.solvedCode = solutions[0];
+      renderCodebreakerBoard();
+      const extraNote = solutions.length > 1 ? ` (tìm thấy ${solutions.length} nghiệm khả dĩ)` : ' (nghiệm duy nhất)';
+      setStatusChip(`Mật mã: ${solutions[0].join(' ')}${extraNote}`, 'solved');
+
+      dispatchReasoning(
+        { puzzle: 'Codebreaker', codeLength: codeLen, allowDuplicates, clues: parsedClues, found: solutions[0] },
+        `<p>Duyệt không gian trạng thái 10<sup>${codeLen}</sup> và đối chiếu hàm khớp (Đúng vị trí, Sai vị trí) trên toàn bộ ${parsedClues.length} hàng manh mối. Nghiệm tìm được: <strong class="font-mono text-cyan-sky">${solutions[0].join(' ')}</strong>${extraNote}.</p>`
+      );
+    }
+
+    /* ============================================================================
+       8. MODE E: SUDOKU (4×4, 6×6, 9×9)
+       ============================================================================ */
+    let sudokuState = {
+      size: 9,
+      given: [],
+      solved: [],
+      userErrors: []
+    };
+
+    function getSudokuBoxDims(n) {
+      if (n === 4) return [2, 2];
+      if (n === 6) return [2, 3];
+      return [3, 3];
+    }
+
+    function initSudoku() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Kích thước lưới:</span>
+          <div class="flex items-center gap-1.5">
+            ${[4, 6, 9].map(sz => `
+              <button onclick="changeSudokuSize(${sz})"
+                      class="craft-transition px-3 py-1 rounded-md text-xs font-mono tabular-nums hairline-border ${sudokuState.size === sz ? 'bg-cobalt text-white border-white/60' : 'bg-navy-abyss text-cyan-frost hover:bg-cobalt/30'}">
+                ${sz}×${sz}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <p class="text-[11px] text-cyan-ice/85">Nhập các số đề bài cho vào lưới. Khi bấm Solve, số đáp án sẽ hiển thị bằng màu xanh sáng để phân biệt.</p>
+      `;
+
+      if (!sudokuState.given.length || sudokuState.given.length !== sudokuState.size) {
+        loadSudokuPreset();
+      } else {
+        renderSudokuBoard();
+      }
+    }
+
+    function changeSudokuSize(sz) {
+      sudokuState.size = sz;
+      initSudoku();
+      if (appState.appMode === 'create') {
+        generateSudokuPuzzle();
+      } else {
+        loadSudokuPreset();
+      }
+    }
+
+    function resetSudoku() {
+      const n = sudokuState.size;
+      sudokuState.given = Array.from({ length: n }, () => Array(n).fill(0));
+      sudokuState.solved = Array.from({ length: n }, () => Array(n).fill(0));
+      sudokuState.userErrors = Array.from({ length: n }, () => Array(n).fill(false));
+      renderSudokuBoard();
+    }
+
+    function generateSudokuPuzzle() {
+      const n = sudokuState.size;
+      const [br, bc] = getSudokuBoxDims(n);
+      const board = Array.from({ length: n }, () => Array(n).fill(0));
+      const rowMask = new Array(n).fill(0);
+      const colMask = new Array(n).fill(0);
+      const boxMask = new Array(n).fill(0);
+      const getBoxIdx = (r, c) => Math.floor(r / br) * Math.floor(n / bc) + Math.floor(c / bc);
+
+      function fill(idx) {
+        if (idx === n * n) return true;
+        const r = Math.floor(idx / n);
+        const c = idx % n;
+        const b = getBoxIdx(r, c);
+        const nums = Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+        for (const d of nums) {
+          const bit = 1 << d;
+          if ((rowMask[r] & bit) || (colMask[c] & bit) || (boxMask[b] & bit)) continue;
+          board[r][c] = d;
+          rowMask[r] |= bit; colMask[c] |= bit; boxMask[b] |= bit;
+          if (fill(idx + 1)) return true;
+          board[r][c] = 0;
+          rowMask[r] &= ~bit; colMask[c] &= ~bit; boxMask[b] &= ~bit;
+        }
+        return false;
+      }
+
+      fill(0);
+
+      const keepRatio = n === 9 ? 0.44 : 0.5;
+      const given = board.map(row => row.map(val => (Math.random() < keepRatio ? val : 0)));
+      sudokuState.given = given;
+      sudokuState.solved = Array.from({ length: n }, () => Array(n).fill(0));
+      sudokuState.userErrors = Array.from({ length: n }, () => Array(n).fill(false));
+      setStatusChip(`Đã tạo đề Sudoku ${n}×${n} mới`, 'neutral');
+      renderSudokuBoard();
+    }
+
+    function checkSudoku() {
+      const n = sudokuState.size;
+      const [br, bc] = getSudokuBoxDims(n);
+      const errs = Array.from({ length: n }, () => Array(n).fill(false));
+      let filled = 0, errCount = 0;
+
+      const cur = Array.from({ length: n }, (_, r) =>
+        Array.from({ length: n }, (_, c) => sudokuState.given[r][c] || sudokuState.solved[r][c] || 0)
+      );
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = cur[r][c];
+          if (v === 0) continue;
+          filled++;
+          let bad = false;
+          for (let k = 0; k < n; k++) {
+            if (k !== c && cur[r][k] === v) bad = true;
+            if (k !== r && cur[k][c] === v) bad = true;
+          }
+          const r0 = Math.floor(r / br) * br;
+          const c0 = Math.floor(c / bc) * bc;
+          for (let rr = r0; rr < r0 + br; rr++) {
+            for (let cc = c0; cc < c0 + bc; cc++) {
+              if ((rr !== r || cc !== c) && cur[rr][cc] === v) bad = true;
+            }
+          }
+          if (bad && sudokuState.given[r][c] === 0) {
+            errs[r][c] = true;
+            errCount++;
+          }
+        }
+      }
+
+      sudokuState.userErrors = errs;
+      renderSudokuBoard();
+
+      if (filled === n * n && errCount === 0) {
+        setStatusChip(`Chính xác! Hoàn thành lưới Sudoku ${n}×${n}`, 'solved');
+      } else {
+        setStatusChip(`Đã điền ${filled}/${n * n} ô · Xung đột: ${errCount}`, 'error');
+      }
+    }
+
+    function loadSudokuPreset() {
+      const n = sudokuState.size;
+      sudokuState.solved = Array.from({ length: n }, () => Array(n).fill(0));
+      sudokuState.userErrors = Array.from({ length: n }, () => Array(n).fill(false));
+      if (n === 4) {
+        sudokuState.given = [
+          [1, 0, 0, 4],
+          [0, 4, 1, 0],
+          [0, 1, 4, 0],
+          [4, 0, 0, 1]
+        ];
+      } else if (n === 6) {
+        sudokuState.given = [
+          [0, 0, 3, 0, 1, 0],
+          [5, 6, 0, 3, 0, 0],
+          [0, 2, 0, 0, 4, 5],
+          [4, 5, 0, 0, 6, 0],
+          [0, 0, 5, 0, 3, 4],
+          [0, 4, 0, 2, 0, 0]
+        ];
+      } else {
+        sudokuState.given = [
+          [5, 3, 0, 0, 7, 0, 0, 0, 0],
+          [6, 0, 0, 1, 9, 5, 0, 0, 0],
+          [0, 9, 8, 0, 0, 0, 0, 6, 0],
+          [8, 0, 0, 0, 6, 0, 0, 0, 3],
+          [4, 0, 0, 8, 0, 3, 0, 0, 1],
+          [7, 0, 0, 0, 2, 0, 0, 0, 6],
+          [0, 6, 0, 0, 0, 0, 2, 8, 0],
+          [0, 0, 0, 4, 1, 9, 0, 0, 5],
+          [0, 0, 0, 0, 8, 0, 0, 7, 9]
+        ];
+      }
+      renderSudokuBoard();
+    }
+
+    function handleSudokuInput(r, c, val) {
+      const num = parseInt(val, 10);
+      const clean = (!isNaN(num) && num >= 1 && num <= sudokuState.size) ? num : 0;
+      if (appState.appMode === 'create') {
+        sudokuState.solved[r][c] = clean;
+        if (sudokuState.userErrors) sudokuState.userErrors[r][c] = false;
+      } else {
+        sudokuState.given[r][c] = clean;
+        sudokuState.solved = Array.from({ length: sudokuState.size }, () => Array(sudokuState.size).fill(0));
+      }
+      renderSudokuBoard();
+    }
+
+    function renderSudokuBoard() {
+      const stage = document.getElementById('board-stage');
+      const { size, given, solved } = sudokuState;
+      const [br, bc] = getSudokuBoxDims(size);
+      const cellPx = size === 9 ? 42 : size === 6 ? 48 : 56;
+
+      let html = `
+        <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/60 bg-navy-abyss"
+             style="grid-template-columns: repeat(${size}, ${cellPx}px);">
+      `;
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const g = given[r][c];
+          const s = solved[r][c];
+          const isErr = sudokuState.userErrors?.[r]?.[c];
+          const isSolvedFill = g === 0 && s > 0;
+          const val = g > 0 ? g : (s > 0 ? s : '');
+          const textCls = g > 0
+            ? 'text-white font-semibold'
+            : isErr
+              ? 'text-amber-earth font-semibold'
+              : 'text-cyan-sky font-semibold';
+          const bgCls = isErr ? 'bg-[#3D2516]' : 'bg-navy-matte hover:bg-cobalt/20';
+          const revealCls = isSolvedFill ? 'cell-solve-reveal' : '';
+          const delayStyle = isSolvedFill ? `--cell-delay: ${(r * size + c) * 9}ms;` : '';
+
+          const topBorder = (r > 0 && r % br === 0) ? 'border-t-2 border-t-white/60' : 'border-t border-t-[rgba(216,243,252,0.18)]';
+          const leftBorder = (c > 0 && c % bc === 0) ? 'border-l-2 border-l-white/60' : 'border-l border-l-[rgba(216,243,252,0.18)]';
+
+          html += `
+            <div style="width:${cellPx}px; height:${cellPx}px; ${delayStyle}" class="craft-transition ${topBorder} ${leftBorder} ${bgCls} ${revealCls}">
+              <input type="text" inputmode="numeric" maxlength="1" value="${val}"
+                     ${appState.appMode === 'create' && g > 0 ? 'readonly' : ''}
+                     onchange="handleSudokuInput(${r}, ${c}, this.value)"
+                     aria-label="Sudoku ${r + 1},${c + 1}"
+                     class="craft-transition w-full h-full bg-transparent text-center font-mono tabular-nums text-base ${textCls} focus:bg-cobalt/35 focus:outline-none" />
+            </div>
+          `;
+        }
+      }
+      html += `</div>`;
+      stage.innerHTML = html;
+    }
+
+    function solveSudoku() {
+      const n = sudokuState.size;
+      const [br, bc] = getSudokuBoxDims(n);
+      const board = sudokuState.given.map(row => [...row]);
+      const rowMask = new Array(n).fill(0);
+      const colMask = new Array(n).fill(0);
+      const boxMask = new Array(n).fill(0);
+
+      const getBoxIdx = (r, c) => Math.floor(r / br) * Math.floor(n / bc) + Math.floor(c / bc);
+      const empties = [];
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = board[r][c];
+          if (v === 0) {
+            empties.push([r, c]);
+          } else {
+            const bit = 1 << v;
+            const b = getBoxIdx(r, c);
+            if ((rowMask[r] & bit) || (colMask[c] & bit) || (boxMask[b] & bit)) {
+              setStatusChip(`Đề bài mâu thuẫn tại hàng ${r + 1}, cột ${c + 1}`, 'error');
+              return;
+            }
+            rowMask[r] |= bit;
+            colMask[c] |= bit;
+            boxMask[b] |= bit;
+          }
+        }
+      }
+
+      let steps = 0;
+      function backtrack(idx) {
+        if (++steps > 400000) return false;
+        if (idx === empties.length) return true;
+
+        let bestIdx = idx;
+        let minChoices = n + 1;
+        for (let i = idx; i < empties.length; i++) {
+          const [rr, cc] = empties[i];
+          const used = rowMask[rr] | colMask[cc] | boxMask[getBoxIdx(rr, cc)];
+          let cnt = 0;
+          for (let d = 1; d <= n; d++) if (!(used & (1 << d))) cnt++;
+          if (cnt < minChoices) {
+            minChoices = cnt;
+            bestIdx = i;
+            if (cnt <= 1) break;
+          }
+        }
+        if (minChoices === 0) return false;
+
+        [empties[idx], empties[bestIdx]] = [empties[bestIdx], empties[idx]];
+        const [r, c] = empties[idx];
+        const b = getBoxIdx(r, c);
+        const used = rowMask[r] | colMask[c] | boxMask[b];
+
+        for (let d = 1; d <= n; d++) {
+          const bit = 1 << d;
+          if (used & bit) continue;
+          board[r][c] = d;
+          rowMask[r] |= bit;
+          colMask[c] |= bit;
+          boxMask[b] |= bit;
+          if (backtrack(idx + 1)) return true;
+          board[r][c] = 0;
+          rowMask[r] &= ~bit;
+          colMask[c] &= ~bit;
+          boxMask[b] &= ~bit;
+        }
+        return false;
+      }
+
+      if (!backtrack(0)) {
+        setStatusChip('Bảng Sudoku vô nghiệm', 'error');
+        return;
+      }
+
+      sudokuState.solved = board;
+      sudokuState.userErrors = Array.from({ length: n }, () => Array(n).fill(false));
+      renderSudokuBoard();
+      setStatusChip(`Đã giải xong Sudoku ${n}×${n}`, 'solved');
+
+      dispatchReasoning(
+        { puzzle: 'Sudoku', size: `${n}x${n}`, emptyFilled: empties.length },
+        `<p>Sử dụng thuật toán quay lui kết hợp chọn ô có ít ứng viên nhất (MRV) và mặt nạ bit hàng/cột/khối để điền chính xác ${empties.length} ô trống.</p>`
+      );
+    }
+
+    /* ============================================================================
+       9. MODE F: LIGHTS OUT (TẮT ĐÈN — GAUSSIAN ELIMINATION OVER GF(2))
+       ============================================================================ */
+    let lightsState = {
+      rows: 5,
+      cols: 5,
+      grid: [],
+      solution: [],
+      interactMode: 'setup'
+    };
+
+    function initLightsOut() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Kích thước bảng (2–15):</span>
+          <div class="flex items-center gap-1.5 font-mono tabular-nums">
+            <input id="lo-rows" type="number" min="2" max="15" value="${lightsState.rows}" onchange="resizeLightsOut()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+            <span class="text-cyan-ice">×</span>
+            <input id="lo-cols" type="number" min="2" max="15" value="${lightsState.cols}" onchange="resizeLightsOut()"
+                   class="w-14 px-2 py-1 text-center rounded-md bg-navy-abyss hairline-border focus:border-cyan-sky focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-xs text-ivory/90">Chế độ bấm ô:</span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="setLightsInteractMode('setup')"
+                    class="craft-transition px-2.5 py-1 rounded-md text-xs hairline-border ${lightsState.interactMode === 'setup' ? 'bg-cobalt text-white border-white/60' : 'bg-navy-abyss text-cyan-frost'}">
+              Nhập đề (1 ô)
+            </button>
+            <button onclick="setLightsInteractMode('play')"
+                    class="craft-transition px-2.5 py-1 rounded-md text-xs hairline-border ${lightsState.interactMode === 'play' ? 'bg-cobalt text-white border-white/60' : 'bg-navy-abyss text-cyan-frost'}">
+              Bấm thử (5 ô)
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (!lightsState.grid.length) {
+        loadLightsOutPreset();
+      } else {
+        renderLightsOutBoard();
+      }
+    }
+
+    function setLightsInteractMode(m) {
+      lightsState.interactMode = m;
+      initLightsOut();
+    }
+
+    function resizeLightsOut() {
+      const r = Math.max(2, Math.min(15, parseInt(document.getElementById('lo-rows').value, 10) || 5));
+      const c = Math.max(2, Math.min(15, parseInt(document.getElementById('lo-cols').value, 10) || 5));
+      lightsState.rows = r;
+      lightsState.cols = c;
+      if (appState.appMode === 'create') {
+        generateLightsOutPuzzle();
+      } else {
+        resetLightsOut();
+      }
+    }
+
+    function resetLightsOut() {
+      const { rows, cols } = lightsState;
+      lightsState.grid = Array.from({ length: rows }, () => Array(cols).fill(0));
+      lightsState.solution = Array.from({ length: rows }, () => Array(cols).fill(0));
+      renderLightsOutBoard();
+    }
+
+    function generateLightsOutPuzzle() {
+      const { rows, cols } = lightsState;
+      const grid = Array.from({ length: rows }, () => Array(cols).fill(0));
+      const presses = Math.max(3, Math.floor((rows * cols) / 3) + 2);
+      const dirs = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+
+      for (let k = 0; k < presses; k++) {
+        const rr = Math.floor(Math.random() * rows);
+        const cc = Math.floor(Math.random() * cols);
+        dirs.forEach(([dr, dc]) => {
+          const nr = rr + dr, nc = cc + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            grid[nr][nc] ^= 1;
+          }
+        });
+      }
+      if (grid.flat().reduce((a, b) => a + b, 0) === 0) {
+        dirs.forEach(([dr, dc]) => {
+          if (dr >= 0 && dr < rows && dc >= 0 && dc < cols) grid[dr][dc] ^= 1;
+        });
+      }
+
+      lightsState.grid = grid;
+      lightsState.solution = Array.from({ length: rows }, () => Array(cols).fill(0));
+      lightsState.interactMode = 'play';
+      initLightsOut();
+      setStatusChip(`Đã tạo bảng Lights Out ${rows}×${cols} (chắc chắn giải được)`, 'neutral');
+    }
+
+    function checkLightsOut() {
+      const litLeft = lightsState.grid.flat().reduce((a, b) => a + b, 0);
+      if (litLeft === 0) {
+        setStatusChip('Chính xác! Toàn bộ đèn trên bảng đã tắt', 'solved');
+      } else {
+        setStatusChip(`Vẫn còn ${litLeft} bóng đèn đang bật`, 'error');
+      }
+    }
+
+    function loadLightsOutPreset() {
+      lightsState.rows = 5;
+      lightsState.cols = 5;
+      const rIn = document.getElementById('lo-rows');
+      const cIn = document.getElementById('lo-cols');
+      if (rIn) rIn.value = 5;
+      if (cIn) cIn.value = 5;
+
+      lightsState.grid = [
+        [1, 1, 0, 1, 1],
+        [1, 0, 1, 0, 1],
+        [0, 1, 1, 1, 0],
+        [1, 0, 1, 0, 1],
+        [1, 1, 0, 1, 1]
+      ];
+      lightsState.solution = Array.from({ length: 5 }, () => Array(5).fill(0));
+      renderLightsOutBoard();
+    }
+
+    function handleLightsOutCellClick(r, c) {
+      const { rows, cols, grid, solution, interactMode } = lightsState;
+      SoundFX.tap((r + c) % 6);
+      if (interactMode === 'setup') {
+        grid[r][c] ^= 1;
+        lightsState.solution = Array.from({ length: rows }, () => Array(cols).fill(0));
+      } else {
+        const dirs = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+        dirs.forEach(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            grid[nr][nc] ^= 1;
+          }
+        });
+        if (solution[r]?.[c]) solution[r][c] = 0;
+        const litLeft = grid.flat().reduce((a, b) => a + b, 0);
+        if (litLeft === 0) {
+          setStatusChip('Toàn bộ đèn trên bảng đã tắt', 'solved');
+        }
+      }
+      renderLightsOutBoard();
+    }
+
+    function renderLightsOutBoard() {
+      const stage = document.getElementById('board-stage');
+      const { rows, cols, grid, solution } = lightsState;
+      const maxDim = Math.max(rows, cols);
+      const cellPx = maxDim > 11 ? 30 : maxDim > 7 ? 42 : 54;
+
+      let html = `
+        <div class="inline-grid gap-1.5 p-3 rounded-2xl bg-navy-abyss hairline-border"
+             style="grid-template-columns: repeat(${cols}, ${cellPx}px);">
+      `;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const isOn = grid[r][c] === 1;
+          const mustPress = solution[r]?.[c] === 1;
+          const bgCls = isOn
+            ? 'bg-cobalt border-cyan-sky text-white'
+            : 'bg-navy-matte border-[rgba(216,243,252,0.16)] text-cyan-ice/50';
+          const ringCls = mustPress ? 'ring-2 ring-amber-earth ring-offset-1 ring-offset-navy-abyss' : '';
+
+          html += `
+            <button onclick="handleLightsOutCellClick(${r}, ${c})"
+                    style="width:${cellPx}px; height:${cellPx}px;"
+                    aria-label="Đèn ${r + 1},${c + 1}"
+                    class="craft-transition rounded-lg border ${bgCls} ${ringCls} relative flex items-center justify-center">
+              ${mustPress ? `<span class="w-3 h-3 rounded-full bg-amber-earth"></span>` : `<span class="w-1.5 h-1.5 rounded-full ${isOn ? 'bg-white' : 'bg-cyan-ice/25'}"></span>`}
+            </button>
+          `;
+        }
+      }
+      html += `</div>`;
+      stage.innerHTML = html;
+    }
+
+    function solveLightsOut() {
+      const { rows, cols, grid } = lightsState;
+      const N = rows * cols;
+      const A = Array.from({ length: N }, () => new Uint8Array(N + 1));
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          A[idx][N] = grid[r][c];
+          const dirs = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+          dirs.forEach(([dr, dc]) => {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+              A[idx][nr * cols + nc] = 1;
+            }
+          });
+        }
+      }
+
+      const pivotColForRow = new Int32Array(N).fill(-1);
+      const isPivotCol = new Uint8Array(N);
+      let rank = 0;
+
+      for (let col = 0; col < N && rank < N; col++) {
+        let sel = -1;
+        for (let row = rank; row < N; row++) {
+          if (A[row][col] === 1) { sel = row; break; }
+        }
+        if (sel === -1) continue;
+        [A[rank], A[sel]] = [A[sel], A[rank]];
+        pivotColForRow[rank] = col;
+        isPivotCol[col] = 1;
+
+        for (let row = 0; row < N; row++) {
+          if (row !== rank && A[row][col] === 1) {
+            for (let k = col; k <= N; k++) {
+              A[row][k] ^= A[rank][k];
+            }
+          }
+        }
+        rank++;
+      }
+
+      for (let row = rank; row < N; row++) {
+        if (A[row][N] === 1) {
+          setStatusChip('Trạng thái đèn này vô nghiệm (không thể tắt hết)', 'error');
+          return;
+        }
+      }
+
+      const freeCols = [];
+      for (let c = 0; c < N; c++) if (!isPivotCol[c]) freeCols.push(c);
+
+      let bestVec = null;
+      let bestWeight = N + 1;
+      const numCombos = freeCols.length <= 16 ? (1 << freeCols.length) : 1;
+
+      for (let mask = 0; mask < numCombos; mask++) {
+        const x = new Uint8Array(N);
+        for (let f = 0; f < freeCols.length; f++) {
+          if (mask & (1 << f)) x[freeCols[f]] = 1;
+        }
+        for (let r = rank - 1; r >= 0; r--) {
+          const pCol = pivotColForRow[r];
+          let sum = A[r][N];
+          for (let f = 0; f < freeCols.length; f++) {
+            const fc = freeCols[f];
+            if (A[r][fc] && x[fc]) sum ^= 1;
+          }
+          x[pCol] = sum;
+        }
+        let w = 0;
+        for (let i = 0; i < N; i++) w += x[i];
+        if (w < bestWeight) {
+          bestWeight = w;
+          bestVec = x;
+        }
+      }
+
+      const solGrid = Array.from({ length: rows }, () => Array(cols).fill(0));
+      const coords = [];
+      for (let i = 0; i < N; i++) {
+        if (bestVec[i] === 1) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          solGrid[r][c] = 1;
+          coords.push(`(${r + 1}, ${c + 1})`);
+        }
+      }
+
+      lightsState.solution = solGrid;
+      lightsState.interactMode = 'play';
+      initLightsOut();
+      setStatusChip(`Cần bấm tối thiểu ${bestWeight} ô (đã chuyển sang chế độ Bấm thử)`, 'solved');
+
+      dispatchReasoning(
+        { puzzle: 'Lights Out', dimensions: `${rows}x${cols}`, minPresses: bestWeight, coordinates: coords },
+        `<p>Giải hệ phương trình tuyến tính trên trường nhị phân GF(2) bằng khử Gauss-Jordan. Tập hợp ít bước nhất gồm <strong class="text-white">${bestWeight} ô</strong> được đánh dấu điểm tâm màu cam đất: <span class="font-mono text-cyan-sky">${coords.join(', ') || 'Không cần bấm'}</span>.</p>`
+      );
+    }
+
+    /* ============================================================================
+       10. MODE G: LHPIC KHÁC — TAKUZU (0–1 BINARY GRID)
+       ============================================================================ */
+    let takuzuState = {
+      size: 6,
+      given: [],
+      solved: []
+    };
+
+    function initTakuzu() {
+      const controls = document.getElementById('puzzle-controls');
+      controls.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ivory/90">Kích thước lưới chẵn:</span>
+          <div class="flex items-center gap-1.5">
+            ${[4, 6, 8].map(sz => `
+              <button onclick="changeTakuzuSize(${sz})"
+                      class="craft-transition px-3 py-1 rounded-md text-xs font-mono tabular-nums hairline-border ${takuzuState.size === sz ? 'bg-cobalt text-white border-white/60' : 'bg-navy-abyss text-cyan-frost hover:bg-cobalt/30'}">
+                ${sz}×${sz}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <p class="text-[11px] text-cyan-ice/85">Bấm vào từng ô để xoay vòng trạng thái: Trống → 0 → 1.</p>
+      `;
+
+      if (!takuzuState.given.length || takuzuState.given.length !== takuzuState.size) {
+        loadTakuzuPreset();
+      } else {
+        renderTakuzuBoard();
+      }
+    }
+
+    function changeTakuzuSize(sz) {
+      takuzuState.size = sz;
+      initTakuzu();
+      if (appState.appMode === 'create') {
+        generateTakuzuPuzzle();
+      } else {
+        loadTakuzuPreset();
+      }
+    }
+
+    function resetTakuzu() {
+      const n = takuzuState.size;
+      takuzuState.given = Array.from({ length: n }, () => Array(n).fill(-1));
+      takuzuState.solved = Array.from({ length: n }, () => Array(n).fill(-1));
+      renderTakuzuBoard();
+    }
+
+    function generateTakuzuPuzzle() {
+      const n = takuzuState.size;
+      const half = n / 2;
+      const grid = Array.from({ length: n }, () => Array(n).fill(-1));
+
+      function valid(r, c, val) {
+        if (c >= 2 && grid[r][c - 1] === val && grid[r][c - 2] === val) return false;
+        if (r >= 2 && grid[r - 1][c] === val && grid[r - 2][c] === val) return false;
+        let rCnt = 1, cCnt = 1;
+        for (let j = 0; j < c; j++) if (grid[r][j] === val) rCnt++;
+        if (rCnt > half) return false;
+        for (let i = 0; i < r; i++) if (grid[i][c] === val) cCnt++;
+        if (cCnt > half) return false;
+        if (c === n - 1) {
+          const rowStr = grid[r].map((v, idx) => (idx === c ? val : v)).join('');
+          for (let i = 0; i < r; i++) if (grid[i].join('') === rowStr) return false;
+        }
+        if (r === n - 1) {
+          let colStr = '';
+          for (let i = 0; i < n; i++) colStr += (i === r ? val : grid[i][c]);
+          for (let j = 0; j < c; j++) {
+            let other = '';
+            for (let i = 0; i < n; i++) other += grid[i][j];
+            if (other === colStr) return false;
+          }
+        }
+        return true;
+      }
+
+      function fill(idx) {
+        if (idx === n * n) return true;
+        const r = Math.floor(idx / n), c = idx % n;
+        const choices = Math.random() < 0.5 ? [0, 1] : [1, 0];
+        for (const v of choices) {
+          if (valid(r, c, v)) {
+            grid[r][c] = v;
+            if (fill(idx + 1)) return true;
+            grid[r][c] = -1;
+          }
+        }
+        return false;
+      }
+
+      fill(0);
+
+      takuzuState.given = grid.map(row => row.map(v => (Math.random() < 0.44 ? v : -1)));
+      takuzuState.solved = Array.from({ length: n }, () => Array(n).fill(-1));
+      setStatusChip(`Đã tạo đề Takuzu 0–1 (${n}×${n})`, 'neutral');
+      renderTakuzuBoard();
+    }
+
+    function checkTakuzu() {
+      const n = takuzuState.size;
+      const half = n / 2;
+      const cur = Array.from({ length: n }, (_, r) =>
+        Array.from({ length: n }, (_, c) => (takuzuState.given[r][c] !== -1 ? takuzuState.given[r][c] : takuzuState.solved[r][c]))
+      );
+
+      if (cur.flat().includes(-1)) {
+        setStatusChip('Vẫn còn ô trống chưa điền 0 hoặc 1', 'error');
+        return;
+      }
+
+      const rowSet = new Set();
+      const colSet = new Set();
+      for (let i = 0; i < n; i++) {
+        let rOnes = 0, cOnes = 0;
+        for (let j = 0; j < n; j++) {
+          if (cur[i][j] === 1) rOnes++;
+          if (cur[j][i] === 1) cOnes++;
+          if (j >= 2 && cur[i][j] === cur[i][j - 1] && cur[i][j] === cur[i][j - 2]) {
+            setStatusChip(`Hàng ${i + 1} có 3 số giống nhau liền kề`, 'error');
+            return;
+          }
+          if (j >= 2 && cur[j][i] === cur[j - 1][i] && cur[j][i] === cur[j - 2][i]) {
+            setStatusChip(`Cột ${i + 1} có 3 số giống nhau liền kề`, 'error');
+            return;
+          }
+        }
+        if (rOnes !== half || cOnes !== half) {
+          setStatusChip(`Số lượng bit 0 và 1 chưa cân bằng ở hàng/cột ${i + 1}`, 'error');
+          return;
+        }
+        rowSet.add(cur[i].join(''));
+        colSet.add(cur.map(r => r[i]).join(''));
+      }
+
+      if (rowSet.size !== n || colSet.size !== n) {
+        setStatusChip('Có hai hàng hoặc hai cột trùng hệt nhau', 'error');
+        return;
+      }
+
+      setStatusChip(`Chính xác! Hoàn thành lưới Takuzu ${n}×${n}`, 'solved');
+    }
+
+    function loadTakuzuPreset() {
+      const n = takuzuState.size;
+      takuzuState.solved = Array.from({ length: n }, () => Array(n).fill(-1));
+      if (n === 4) {
+        takuzuState.given = [
+          [1, -1, 0, -1],
+          [-1, 0, -1, -1],
+          [-1, -1, 1, 0],
+          [0, -1, -1, 1]
+        ];
+      } else if (n === 8) {
+        takuzuState.given = [
+          [1, -1, -1, 0, -1, 1, -1, -1],
+          [-1, 0, -1, -1, 1, -1, 0, -1],
+          [-1, -1, 1, -1, -1, 0, -1, 1],
+          [0, -1, -1, 1, -1, -1, 1, -1],
+          [-1, 1, -1, -1, 0, -1, -1, 0],
+          [-1, -1, 0, -1, -1, 1, -1, -1],
+          [1, -1, -1, 0, -1, -1, 0, -1],
+          [-1, 0, -1, -1, 1, -1, -1, 1]
+        ];
+      } else {
+        takuzuState.given = [
+          [1, -1, -1, 0, -1, 1],
+          [-1, 0, -1, -1, 1, -1],
+          [-1, -1, 1, -1, -1, 0],
+          [0, -1, -1, 1, -1, -1],
+          [-1, 1, -1, -1, 0, -1],
+          [-1, -1, 0, -1, -1, 1]
+        ];
+      }
+      renderTakuzuBoard();
+    }
+
+    function cycleTakuzuCell(r, c) {
+      SoundFX.tap((r + c) % 6);
+      if (appState.appMode === 'create') {
+        if (takuzuState.given[r][c] !== -1) return;
+        const cur = takuzuState.solved[r][c];
+        takuzuState.solved[r][c] = cur === -1 ? 0 : cur === 0 ? 1 : -1;
+        renderTakuzuBoard();
+        return;
+      }
+      const cur = takuzuState.given[r][c];
+      takuzuState.given[r][c] = cur === -1 ? 0 : cur === 0 ? 1 : -1;
+      takuzuState.solved = Array.from({ length: takuzuState.size }, () => Array(takuzuState.size).fill(-1));
+      renderTakuzuBoard();
+    }
+
+    function renderTakuzuBoard() {
+      const stage = document.getElementById('board-stage');
+      const { size, given, solved } = takuzuState;
+      const cellPx = size === 8 ? 44 : 54;
+
+      let html = `
+        <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/60 bg-navy-abyss"
+             style="grid-template-columns: repeat(${size}, ${cellPx}px);">
+      `;
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const g = given[r][c];
+          const s = solved[r][c];
+          const val = g !== -1 ? g : s;
+          const isSolved = g === -1 && s !== -1;
+          const textCls = g !== -1 ? 'text-white font-semibold' : 'text-cyan-sky font-semibold';
+          const revealCls = isSolved ? 'cell-solve-reveal' : '';
+          const delayStyle = isSolved ? `--cell-delay: ${(r * size + c) * 14}ms;` : '';
+
+          html += `
+            <button onclick="cycleTakuzuCell(${r}, ${c})"
+                    style="width:${cellPx}px; height:${cellPx}px; ${delayStyle}"
+                    class="craft-transition bg-navy-matte hover:bg-cobalt/25 border-t border-l border-[rgba(216,243,252,0.18)] flex items-center justify-center font-mono tabular-nums text-lg ${textCls} ${revealCls}">
+              ${val === -1 ? '' : val}
+            </button>
+          `;
+        }
+      }
+      html += `</div>`;
+      stage.innerHTML = html;
+    }
+
+    function solveTakuzu() {
+      const n = takuzuState.size;
+      const half = n / 2;
+      const grid = takuzuState.given.map(r => [...r]);
+
+      function isValidPlacement(r, c, val) {
+        if (c >= 2 && grid[r][c - 1] === val && grid[r][c - 2] === val) return false;
+        if (r >= 2 && grid[r - 1][c] === val && grid[r - 2][c] === val) return false;
+        if (c >= 1 && c + 1 < n && grid[r][c - 1] === val && grid[r][c + 1] === val) return false;
+        if (c + 2 < n && grid[r][c + 1] === val && grid[r][c + 2] === val) return false;
+        if (r >= 1 && r + 1 < n && grid[r - 1][c] === val && grid[r + 1][c] === val) return false;
+        if (r + 2 < n && grid[r + 1][c] === val && grid[r + 2][c] === val) return false;
+
+        let rCnt = 0, cCnt = 0;
+        for (let j = 0; j < n; j++) if ((j === c ? val : grid[r][j]) === val) rCnt++;
+        if (rCnt > half) return false;
+        for (let i = 0; i < n; i++) if ((i === r ? val : grid[i][c]) === val) cCnt++;
+        if (cCnt > half) return false;
+
+        if (c === n - 1) {
+          const rowStr = grid[r].map((v, idx) => (idx === c ? val : v)).join('');
+          for (let i = 0; i < r; i++) {
+            if (!grid[i].includes(-1) && grid[i].join('') === rowStr) return false;
+          }
+        }
+        if (r === n - 1) {
+          let colStr = '';
+          for (let i = 0; i < n; i++) colStr += (i === r ? val : grid[i][c]);
+          for (let j = 0; j < c; j++) {
+            let otherStr = '';
+            for (let i = 0; i < n; i++) otherStr += grid[i][j];
+            if (!otherStr.includes('-1') && otherStr === colStr) return false;
+          }
+        }
+        return true;
+      }
+
+      function backtrack(idx) {
+        if (idx === n * n) return true;
+        const r = Math.floor(idx / n);
+        const c = idx % n;
+        if (grid[r][c] !== -1) {
+          return isValidPlacement(r, c, grid[r][c]) && backtrack(idx + 1);
+        }
+        for (const val of [0, 1]) {
+          if (isValidPlacement(r, c, val)) {
+            grid[r][c] = val;
+            if (backtrack(idx + 1)) return true;
+            grid[r][c] = -1;
+          }
+        }
+        return false;
+      }
+
+      if (!backtrack(0)) {
+        setStatusChip('Bảng lưới nhị phân vô nghiệm', 'error');
+        return;
+      }
+
+      takuzuState.solved = grid;
+      renderTakuzuBoard();
+      setStatusChip(`Đã giải xong Takuzu ${n}×${n}`, 'solved');
+
+      dispatchReasoning(
+        { puzzle: 'Takuzu 0-1', size: `${n}x${n}` },
+        `<p>Kiểm tra ràng buộc bộ ba liên tiếp, cân bằng số lượng bit 0/1 (${half} mỗi hàng/cột) và tính duy nhất của từng hàng/cột trên lưới ${n}×${n}.</p>`
+      );
+    }
+
+    /* ============================================================================
+       11. UNIFIED WORKSPACE DISPATCHERS & INITIALIZATION
+       ============================================================================ */
+    function initCurrentPuzzle() {
+      switch (appState.currentMode) {
+        case 'shikaku': initShikaku(); break;
+        case 'kakuro': initKakuro(); break;
+        case 'hanoi': initHanoi(); break;
+        case 'codebreaker': initCodebreaker(); break;
+        case 'sudoku': initSudoku(); break;
+        case 'lightsout': initLightsOut(); break;
+        case 'takuzu': initTakuzu(); break;
+      }
+    }
+
+    function resetCurrentPuzzle() {
+      setStatusChip('Đã đặt lại bảng trống', 'neutral');
+      switch (appState.currentMode) {
+        case 'shikaku': resetShikaku(); break;
+        case 'kakuro': resetKakuro(); break;
+        case 'hanoi': resetHanoi(); break;
+        case 'codebreaker': resetCodebreaker(); break;
+        case 'sudoku': resetSudoku(); break;
+        case 'lightsout': resetLightsOut(); break;
+        case 'takuzu': resetTakuzu(); break;
+      }
+    }
+
+    function loadPuzzlePreset() {
+      setStatusChip('Đã nạp đề mẫu chuẩn', 'neutral');
+      switch (appState.currentMode) {
+        case 'shikaku': loadShikakuPreset(); break;
+        case 'kakuro': loadKakuroPreset(); break;
+        case 'hanoi': loadHanoiPreset(); break;
+        case 'codebreaker': loadCodebreakerPreset(); break;
+        case 'sudoku': loadSudokuPreset(); break;
+        case 'lightsout': loadLightsOutPreset(); break;
+        case 'takuzu': loadTakuzuPreset(); break;
+      }
+    }
+
+    function solveCurrentPuzzle() {
+      setStatusChip('Đang tính toán lời giải...', 'loading');
+      switch (appState.currentMode) {
+        case 'shikaku': solveShikaku(); break;
+        case 'kakuro': solveKakuro(); break;
+        case 'hanoi': solveHanoi(); break;
+        case 'codebreaker': solveCodebreaker(); break;
+        case 'sudoku': solveSudoku(); break;
+        case 'lightsout': solveLightsOut(); break;
+        case 'takuzu': solveTakuzu(); break;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSettingsFromStorage();
+      renderRadialWheel();
+      lucide.createIcons();
+
+      // Unlock Web Audio context on first user pointer interaction
+      document.addEventListener('pointerdown', () => SoundFX.unlock(), { once: true });
+
+      // Keyboard navigation for Radial Wheel, Shift Core Skill & Modal escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Shift') {
+          if (!appState.isShiftHeld) {
+            appState.isShiftHeld = true;
+            if (appState.currentView === 'home' && !appState.isSwapping) {
+              SoundFX.shiftArm();
+              updateHubDisplay(appState.hoveredModeId || 'shikaku');
+            }
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          closeSettingsModal();
+          toggleQuickSwitcher(false);
+          return;
+        }
+        if (appState.currentView === 'home' && !document.getElementById('settings-modal').classList.contains('is-open')) {
+          const activeEl = document.activeElement;
+          if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
+          const idx = PUZZLE_MODES.findIndex(m => m.id === appState.hoveredModeId);
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const next = PUZZLE_MODES[(idx + 1) % PUZZLE_MODES.length];
+            handleSectorHover(next.id);
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prev = PUZZLE_MODES[(idx - 1 + PUZZLE_MODES.length) % PUZZLE_MODES.length];
+            handleSectorHover(prev.id);
+          } else if (e.key === 'Enter' && activeEl === document.body) {
+            e.preventDefault();
+            if (e.shiftKey || appState.isShiftHeld) {
+              triggerModeSwapCinematic();
+            } else {
+              openHoveredPuzzle();
+            }
+          }
+        }
+      });
+
+      document.addEventListener('keyup', (e) => {
+        if (e.key === 'Shift') {
+          appState.isShiftHeld = false;
+          if (appState.currentView === 'home') {
+            updateHubDisplay(appState.hoveredModeId || 'shikaku');
+          }
+        }
+      });
+
+      window.addEventListener('blur', () => {
+        if (appState.isShiftHeld) {
+          appState.isShiftHeld = false;
+          if (appState.currentView === 'home') {
+            updateHubDisplay(appState.hoveredModeId || 'shikaku');
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
