@@ -354,6 +354,31 @@
       stroke-width: 2;
     }
 
+    /* Mobile 3-Second Hold Clockwise Dashed Charge Ring */
+    #hub-charge-ring {
+      transform-origin: 220px 220px;
+      transform: rotate(-90deg);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 140ms var(--ease-craft);
+    }
+    #hub-charge-ring.is-charging {
+      opacity: 1;
+    }
+
+    /* Locked "Sang trang kế" Button Horizontal Shake */
+    @keyframes blockedShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-6px); }
+      36% { transform: translateX(6px); }
+      54% { transform: translateX(-4px); }
+      72% { transform: translateX(4px); }
+      88% { transform: translateX(-2px); }
+    }
+    .animate-blocked-shake {
+      animation: blockedShake 360ms var(--ease-craft);
+    }
+
     /* Cinematic Mode Swap States */
     #radial-wheel-svg.is-swapping .wheel-sector {
       animation: none !important;
@@ -525,6 +550,24 @@
       transform: translateY(-24px);
     }
 
+    /* Mobile Bottom-Sheet Drawer for Compact Tools */
+    .mobile-sheet-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-craft);
+    }
+    .mobile-sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .mobile-sheet-panel {
+      transform: translateY(100%);
+      transition: transform 260ms var(--ease-craft);
+    }
+    .mobile-sheet-backdrop.is-open .mobile-sheet-panel {
+      transform: translateY(0);
+    }
+
     /* Single Bottom-Right Watermark */
     .corner-watermark {
       position: fixed;
@@ -552,6 +595,48 @@
     }
     input[type="number"] {
       -moz-appearance: textfield;
+    }
+
+    /* Precision Volume Range Slider */
+    input[type="range"].craft-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        #60C1E5 0%,
+        #60C1E5 var(--vol-pct, 80%),
+        #0B192E var(--vol-pct, 80%),
+        #0B192E 100%
+      );
+      border: 1px solid rgba(216, 243, 252, 0.24);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].craft-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #F0F8FF;
+      border: 2px solid #005A9C;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-craft), background-color 140ms var(--ease-craft);
+    }
+    input[type="range"].craft-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #60C1E5;
+    }
+    input[type="range"].craft-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #F0F8FF;
+      border: 2px solid #005A9C;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-craft), background-color 140ms var(--ease-craft);
     }
   </style>
 </head>
@@ -603,6 +688,10 @@
               <span class="text-[10px] text-white/70">07</span>
             </div>
             <div id="quick-switcher-list" class="space-y-0.5"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Right: Active AI Model Pill, Sound Toggle & Settings Trigger -->
       <div class="flex items-center gap-2">
         <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-navy-matte/90 hairline-border text-xs font-mono text-cyan-frost">
@@ -610,8 +699,9 @@
           <span id="header-model-label">openai/gpt-oss-120b</span>
         </div>
 
-        <button id="btn-sound-toggle" onclick="toggleSoundFx()" title="Bật / Tắt hiệu ứng âm thanh" class="craft-transition flex items-center justify-center p-2 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-cyan-sky hover:text-white hairline-border" aria-label="Bật hoặc tắt âm thanh">
+        <button id="btn-sound-toggle" onclick="toggleSoundFx()" title="Bật / Tắt hiệu ứng âm thanh" class="craft-transition flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-cyan-sky hover:text-white hairline-border text-xs font-mono tabular-nums" aria-label="Bật hoặc tắt âm thanh">
           <i id="sound-icon" data-lucide="volume-2" class="w-[18px] h-[18px]"></i>
+          <span id="header-volume-label" class="hidden sm:inline">80%</span>
         </button>
 
         <button onclick="SoundFX.click(); openSettingsModal()" class="craft-transition flex items-center gap-2 px-3 py-1.5 rounded-lg bg-navy-matte hover:bg-cobalt hover:border-white/50 text-white text-sm font-medium hairline-border">
@@ -637,7 +727,7 @@
       </div>
 
       <!-- Concentric Radial Pie/Donut Menu -->
-      <div class="animate-panel-enter relative flex items-center justify-center w-full max-w-[444px] aspect-square select-none" style="--enter-delay: 70ms;">
+      <div class="animate-panel-enter relative flex items-center justify-center w-[min(86vw,370px)] sm:w-full sm:max-w-[444px] aspect-square select-none touch-none" style="--enter-delay: 70ms;">
         <svg id="radial-wheel-svg" viewBox="0 0 440 440" class="w-full h-full overflow-visible">
           <defs>
             <linearGradient id="sectorSpecularGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -673,9 +763,15 @@
           <!-- Core Release Shockwave Ring -->
           <circle id="core-shockwave-ring" class="energy-shockwave-ring" cx="220" cy="220" r="56" fill="none" stroke="#FFFFFF" />
 
-          <!-- Center Hub -->
-          <g id="radial-center-hub" class="cursor-pointer group" onclick="handleHubClick(event)">
+          <!-- Center Hub (Supports Shift+Click on PC & 3-Second Press-and-Hold on Mobile) -->
+          <g id="radial-center-hub" class="cursor-pointer group select-none"
+             onpointerdown="handleHubPointerDown(event)"
+             onpointerup="handleHubPointerUp(event)"
+             onpointerleave="handleHubPointerCancel(event)"
+             onpointercancel="handleHubPointerCancel(event)">
             <circle class="hub-shift-ring" cx="220" cy="220" r="63" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="4 3" />
+            <!-- Progressive Clockwise Dashed White Ring (r=61, C=383.27) -->
+            <circle id="hub-charge-ring" cx="220" cy="220" r="61" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-dasharray="383.27" stroke-dashoffset="383.27" />
             <circle id="hub-core-bg" cx="220" cy="220" r="57" fill="#0B192E" stroke="rgba(255, 255, 255, 0.45)" stroke-width="1.5" />
             <circle cx="220" cy="220" r="49" fill="none" stroke="rgba(96, 193, 229, 0.34)" stroke-width="1" stroke-dasharray="2 2" />
             <g id="hub-icon-slot" transform="translate(211, 195)" class="text-white"></g>
@@ -685,41 +781,30 @@
         </svg>
       </div>
 
-      <!-- Bottom Action Pill Indicator with Specular Shimmer -->
-      <div class="animate-panel-enter mt-3 sm:mt-4 flex flex-col items-center gap-3" style="--enter-delay: 140ms;">
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <button id="radial-action-pill" onclick="SoundFX.click(); openHoveredPuzzle()" class="shimmer-sheen craft-transition px-6 py-2.5 rounded-full bg-[#0B192E]/95 hover:bg-cobalt hover:border-white text-white text-sm font-medium hairline-border-strong flex items-center gap-2.5 min-w-[216px] justify-center">
-            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-            <span id="radial-pill-text">Mở Shikaku</span>
-            <i data-lucide="arrow-up-right" class="w-4 h-4 text-cyan-sky"></i>
-          </button>
-        </div>
-
-        <!-- Accessible Keyboard / Mobile Quick Grid Fallback -->
-        <div class="flex flex-wrap items-center justify-center gap-1.5 mt-1 max-w-xl">
-          <button onclick="navigateTo('shikaku')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Shikaku</button>
-          <button onclick="navigateTo('kakuro')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Kakuro</button>
-          <button onclick="navigateTo('hanoi')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Tháp Hà Nội</button>
-          <button onclick="navigateTo('codebreaker')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Dò Mật Mã</button>
-          <button onclick="navigateTo('sudoku')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Sudoku</button>
-          <button onclick="navigateTo('lightsout')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">Lights Out</button>
-          <button onclick="navigateTo('takuzu')" class="craft-transition px-2.5 py-1 rounded-md bg-navy-abyss/80 hover:bg-cobalt hover:border-white/50 text-xs text-cyan-frost hover:text-white hairline-border">LHPIC Khác</button>
-        </div>
+      <!-- Bottom Disabled "Sang trang kế" Pill Button -->
+      <div class="animate-panel-enter mt-4 sm:mt-5 flex flex-col items-center gap-2" style="--enter-delay: 140ms;">
+        <button id="btn-next-page" type="button" onclick="handleNextPageBlocked()"
+                aria-disabled="true"
+                class="px-6 py-2.5 rounded-full bg-navy-matte/70 text-slate-400 border border-slate-500/35 text-sm font-medium flex items-center gap-2.5 min-w-[216px] justify-center cursor-not-allowed select-none opacity-80">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          <span id="next-page-label">Sang trang kế</span>
+          <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
+        </button>
       </div>
     </section>
 
-    <!-- VIEW 2: PUZZLE WORKSPACE (2-COLUMN LAYOUT) -->
-    <section id="view-workspace" class="hidden">
+    <!-- VIEW 2: PUZZLE WORKSPACE (2-COLUMN ON DESKTOP, COMPACT DRAWERS ON MOBILE) -->
+    <section id="view-workspace" class="hidden pb-16 lg:pb-0">
       <!-- Mode Header -->
-      <div id="workspace-header" class="animate-panel-enter mb-5 pb-4 border-b border-[rgba(216,243,252,0.18)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="--enter-delay: 0ms;">
+      <div id="workspace-header" class="animate-panel-enter mb-4 lg:mb-5 pb-3 lg:pb-4 border-b border-[rgba(216,243,252,0.18)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="--enter-delay: 0ms;">
         <div>
           <div class="flex items-center gap-2.5">
-            <h2 id="puzzle-title" class="text-xl font-medium text-white">Shikaku</h2>
+            <h2 id="puzzle-title" class="text-lg sm:text-xl font-medium text-white">Shikaku</h2>
             <span id="workspace-mode-pill" class="px-2.5 py-0.5 rounded-full bg-cobalt/40 border border-cyan-sky/60 text-[11px] font-mono text-white">
               Giải toán
             </span>
           </div>
-          <p id="puzzle-subtitle" class="text-sm text-cyan-ice mt-0.5">Chia toàn bộ bảng lưới thành các hình chữ nhật không chồng léo có diện tích bằng đúng con số bên trong.</p>
+          <p id="puzzle-subtitle" class="hidden sm:block text-sm text-cyan-ice mt-0.5">Chia toàn bộ bảng lưới thành các hình chữ nhật không chồng léo có diện tích bằng đúng con số bên trong.</p>
         </div>
         <div id="puzzle-status-chip" class="self-start sm:self-auto px-3 py-1 rounded-md bg-navy-abyss/90 hairline-border text-xs font-mono tabular-nums text-cyan-frost">
           Sẵn sàng nhập đề
@@ -727,41 +812,63 @@
       </div>
 
       <!-- 2-Column Workspace Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
 
         <!-- Left / Center Stage: Interactive Board (7 cols on lg) -->
-        <div id="workspace-board-card" class="animate-panel-enter lg:col-span-7 xl:col-span-8 bg-navy-matte/90 backdrop-blur-sm rounded-2xl hairline-border p-4 sm:p-6 flex flex-col items-center justify-center min-h-[420px] overflow-x-auto" style="--enter-delay: 60ms;">
+        <div id="workspace-board-card" class="animate-panel-enter lg:col-span-7 xl:col-span-8 bg-navy-matte/90 backdrop-blur-sm rounded-2xl hairline-border p-3 sm:p-6 flex flex-col items-center justify-center min-h-[320px] sm:min-h-[420px] overflow-x-auto" style="--enter-delay: 60ms;">
           <div id="board-stage" class="w-full flex flex-col items-center justify-center">
             <!-- Dynamic Puzzle Board Rendered Here -->
           </div>
         </div>
 
-        <!-- Right Sidebar: Controls, Rules & Collapsible AI Reasoning Drawer (5 cols on lg) -->
-        <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+        <!-- Mobile-Only Compact Action & Drawer Triggers (< 1024px) -->
+        <div class="lg:hidden space-y-2.5">
+          <!-- Primary Action Row on Mobile -->
+          <div id="mobile-actions-slot" class="bg-navy-matte/90 backdrop-blur-sm rounded-xl hairline-border p-2.5">
+            <!-- Mirrors workspace-actions-row on mobile -->
+          </div>
+
+          <!-- 3 Expandable Drawer Triggers (Thiết lập / Phân tích / Luật chơi) -->
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="SoundFX.click(); openMobileSheet('controls')"
+                    class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-navy-matte/95 hover:bg-cobalt/30 text-white text-xs font-medium hairline-border">
+              <i data-lucide="sliders" class="w-4 h-4 text-cyan-sky"></i>
+              <span>Thiết lập</span>
+            </button>
+            <button type="button" onclick="SoundFX.click(); openMobileSheet('reasoning')"
+                    class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-navy-matte/95 hover:bg-cobalt/30 text-white text-xs font-medium hairline-border">
+              <i data-lucide="cpu" class="w-4 h-4 text-cyan-sky"></i>
+              <span>Phân tích</span>
+            </button>
+            <button type="button" onclick="SoundFX.click(); openMobileSheet('rules')"
+                    class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-navy-matte/95 hover:bg-cobalt/30 text-white text-xs font-medium hairline-border">
+              <i data-lucide="book-open" class="w-4 h-4 text-cyan-sky"></i>
+              <span>Luật chơi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Sidebar on Desktop/Tablet (Hidden on Mobile < 1024px; panels move into Mobile Sheet when opened) -->
+        <div id="desktop-sidebar-column" class="hidden lg:flex lg:col-span-5 xl:col-span-4 flex-col gap-4">
 
           <!-- Parameter & Action Card -->
           <div class="animate-panel-enter bg-navy-matte/90 backdrop-blur-sm rounded-xl hairline-border p-4 sm:p-5" style="--enter-delay: 110ms;">
             <div class="text-xs font-medium text-cyan-frost mb-3">Thiết lập tham số &amp; điều khiển</div>
 
-            <!-- Dynamic Puzzle Parameters -->
-            <div id="puzzle-controls" class="space-y-3 mb-4">
-              <!-- Injected per puzzle -->
+            <div id="slot-controls">
+              <div id="body-controls">
+                <!-- Dynamic Puzzle Parameters -->
+                <div id="puzzle-controls" class="space-y-3 mb-4">
+                  <!-- Injected per puzzle -->
+                </div>
+              </div>
             </div>
 
             <!-- Action Buttons Row (Adapts between Solver Mode & Create/Practice Mode) -->
-            <div id="workspace-actions-row" class="grid grid-cols-3 gap-2 pt-3 border-t border-[rgba(216,243,252,0.16)]">
-              <button onclick="loadPuzzlePreset()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
-                <i data-lucide="file-spreadsheet" class="w-[18px] h-[18px] text-cyan-sky"></i>
-                <span>Đề mẫu</span>
-              </button>
-              <button onclick="resetCurrentPuzzle()" class="craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-navy-abyss hover:bg-cobalt hover:border-white/50 text-white text-xs sm:text-sm font-medium hairline-border">
-                <i data-lucide="rotate-ccw" class="w-[18px] h-[18px] text-cyan-sky"></i>
-                <span>Reset</span>
-              </button>
-              <button id="btn-solve" onclick="solveCurrentPuzzle()" class="shimmer-sheen craft-transition active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs sm:text-sm font-medium border border-white/60">
-                <i data-lucide="play" class="w-[18px] h-[18px]"></i>
-                <span>Solve</span>
-              </button>
+            <div id="desktop-actions-slot">
+              <div id="workspace-actions-row" class="grid grid-cols-3 gap-2 pt-3 border-t border-[rgba(216,243,252,0.16)]">
+                <!-- Injected by renderWorkspaceActionButtons() -->
+              </div>
             </div>
           </div>
 
@@ -780,18 +887,20 @@
 
             <div id="reasoning-drawer-grid" class="drawer-grid">
               <div class="drawer-inner">
-                <div class="px-4 pb-4 pt-2 border-t border-[rgba(216,243,252,0.16)] space-y-3">
-                  <div id="reasoning-content" class="text-xs leading-relaxed text-ivory/90 space-y-2">
-                    Nhấn <span class="font-mono text-cyan-sky">Solve</span> để giải bài toán bằng thuật toán kiểm chứng chính xác và xem phân tích từng bước tại đây.
-                  </div>
+                <div id="slot-reasoning">
+                  <div id="body-reasoning" class="px-4 pb-4 pt-2 border-t border-[rgba(216,243,252,0.16)] space-y-3">
+                    <div id="reasoning-content" class="text-xs leading-relaxed text-ivory/90 space-y-2">
+                      Nhấn <span class="font-mono text-cyan-sky">Solve</span> để giải bài toán bằng thuật toán kiểm chứng chính xác và xem phân tích từng bước tại đây.
+                    </div>
 
-                  <!-- Optional Structured JSON Payload Inspection -->
-                  <div class="pt-2 border-t border-[rgba(216,243,252,0.12)]">
-                    <button onclick="toggleJsonPayload()" class="text-[11px] font-mono text-cyan-sky hover:underline flex items-center gap-1">
-                      <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-                      <span>Xem dữ liệu JSON gửi tới API</span>
-                    </button>
-                    <pre id="json-payload-preview" class="hidden mt-2 p-2.5 rounded-lg bg-navy-abyss hairline-border text-[11px] font-mono text-cyan-frost overflow-x-auto max-h-40"></pre>
+                    <!-- Optional Structured JSON Payload Inspection -->
+                    <div class="pt-2 border-t border-[rgba(216,243,252,0.12)]">
+                      <button onclick="toggleJsonPayload()" class="text-[11px] font-mono text-cyan-sky hover:underline flex items-center gap-1">
+                        <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                        <span>Xem dữ liệu JSON gửi tới API</span>
+                      </button>
+                      <pre id="json-payload-preview" class="hidden mt-2 p-2.5 rounded-lg bg-navy-abyss hairline-border text-[11px] font-mono text-cyan-frost overflow-x-auto max-h-40"></pre>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -804,15 +913,38 @@
               <i data-lucide="book-open" class="w-[18px] h-[18px] text-cyan-sky"></i>
               <span>Tóm tắt luật chơi</span>
             </div>
-            <ul id="puzzle-rules-list" class="text-xs text-cyan-ice/90 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <!-- Injected per puzzle -->
-            </ul>
+            <div id="slot-rules">
+              <div id="body-rules">
+                <ul id="puzzle-rules-list" class="text-xs text-cyan-ice/90 space-y-1.5 list-disc pl-4 leading-relaxed">
+                  <!-- Injected per puzzle -->
+                </ul>
+              </div>
+            </div>
           </div>
 
         </div>
       </div>
     </section>
   </main>
+
+  <!-- MOBILE EXPANDABLE DRAWER MODAL (FOR THIẾT LẬP / PHÂN TÍCH / LUẬT CHƠI) -->
+  <div id="mobile-sheet-modal" onclick="if (event.target === this) closeMobileSheet()"
+       class="mobile-sheet-backdrop fixed inset-0 z-40 bg-navy-abyss/80 backdrop-blur-sm flex items-end justify-center lg:hidden">
+    <div class="mobile-sheet-panel w-full max-w-lg rounded-t-2xl bg-navy-matte hairline-border-strong p-4 pb-6 max-h-[82vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b border-[rgba(216,243,252,0.16)]">
+        <div class="flex items-center gap-2">
+          <i id="mobile-sheet-icon" data-lucide="sliders" class="w-[18px] h-[18px] text-cyan-sky"></i>
+          <h3 id="mobile-sheet-title" class="text-sm font-medium text-white">Thiết lập tham số</h3>
+        </div>
+        <button type="button" onclick="SoundFX.click(); closeMobileSheet()" class="craft-transition p-1.5 rounded-lg bg-navy-abyss text-cyan-frost hover:text-white hairline-border">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="mobile-sheet-content" class="overflow-y-auto space-y-3 text-xs">
+        <!-- Live panel body mounted here on mobile -->
+      </div>
+    </div>
+  </div>
 
   <!-- SETTINGS MODAL (API CONFIGURATION) -->
   <div id="settings-modal" class="modal-backdrop fixed inset-0 z-50 bg-navy-abyss/85 backdrop-blur-sm flex items-center justify-center p-4">
@@ -865,6 +997,25 @@
           <p id="model-params-note" class="text-[11px] font-mono text-cyan-ice/80 mt-1.5"></p>
         </div>
 
+        <!-- 4. Sound Effects Volume Control (0 - 100) -->
+        <div class="pt-3 border-t border-[rgba(216,243,252,0.14)]">
+          <div class="flex items-center justify-between mb-2">
+            <label for="cfg-volume" class="flex items-center gap-1.5 text-xs font-medium text-cyan-frost">
+              <i id="settings-volume-icon" data-lucide="volume-2" class="w-4 h-4 text-cyan-sky"></i>
+              <span>Âm lượng hiệu ứng (Sound FX)</span>
+            </label>
+            <span id="cfg-volume-value" class="px-2 py-0.5 rounded bg-navy-abyss hairline-border text-xs font-mono tabular-nums text-white">80%</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] font-mono tabular-nums text-cyan-ice/75">0</span>
+            <input id="cfg-volume" type="range" min="0" max="100" value="80"
+                   oninput="handleVolumeSliderInput(this.value)"
+                   onchange="if (Number(this.value) > 0) SoundFX.tap(2)"
+                   class="craft-slider flex-1" />
+            <span class="text-[11px] font-mono tabular-nums text-cyan-ice/75">100</span>
+          </div>
+        </div>
+
         <!-- Connection Test Status -->
         <div id="connection-test-banner" class="hidden px-3 py-2 rounded-lg bg-navy-abyss hairline-border text-xs font-mono text-cyan-frost"></div>
 
@@ -891,11 +1042,13 @@
        ============================================================================ */
     const SoundFX = (() => {
       let enabled = true;
+      let volumeLevel = 80; // 0 - 100
+      let prevNonZeroVolume = 80;
       let audioCtx = null;
       let toneStarted = false;
 
       function ensureAudio() {
-        if (!enabled) return null;
+        if (!enabled || volumeLevel <= 0) return null;
         try {
           if (typeof Tone !== 'undefined' && !toneStarted && Tone.context && Tone.context.state !== 'running') {
             Tone.start().catch(() => {});
@@ -915,6 +1068,10 @@
       }
 
       function playOsc({ type = 'sine', freq = 440, endFreq = null, duration = 0.08, gain = 0.08, delay = 0, filterFreq = null }) {
+        if (!enabled || volumeLevel <= 0) return;
+        const effectiveGain = gain * (volumeLevel / 100);
+        if (effectiveGain <= 0.00005) return;
+
         const ctx = ensureAudio();
         if (!ctx) return;
         const now = ctx.currentTime + delay;
@@ -928,7 +1085,7 @@
         }
 
         amp.gain.setValueAtTime(0.0001, now);
-        amp.gain.linearRampToValueAtTime(gain, now + Math.min(0.012, duration * 0.25));
+        amp.gain.linearRampToValueAtTime(effectiveGain, now + Math.min(0.012, duration * 0.25));
         amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
         if (filterFreq) {
@@ -948,10 +1105,28 @@
       }
 
       return {
-        isEnabled: () => enabled,
+        isEnabled: () => enabled && volumeLevel > 0,
+        getVolume: () => volumeLevel,
+        getPrevVolume: () => prevNonZeroVolume,
+        setVolume: (val) => {
+          const clamped = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+          volumeLevel = clamped;
+          if (clamped > 0) {
+            prevNonZeroVolume = clamped;
+            enabled = true;
+            ensureAudio();
+          } else {
+            enabled = false;
+          }
+          syncVolumeUI();
+        },
         setEnabled: (val) => {
           enabled = !!val;
-          if (enabled) ensureAudio();
+          if (enabled) {
+            if (volumeLevel <= 0) volumeLevel = prevNonZeroVolume || 80;
+            ensureAudio();
+          }
+          syncVolumeUI();
         },
         unlock: () => {
           ensureAudio();
@@ -1023,24 +1198,67 @@
         error: () => {
           playOsc({ type: 'triangle', freq: 210, endFreq: 175, duration: 0.11, gain: 0.08, delay: 0 });
           playOsc({ type: 'triangle', freq: 175, endFreq: 145, duration: 0.14, gain: 0.08, delay: 0.09 });
+        },
+        // 11. Locked / Inactive button dull thud
+        blocked: () => {
+          playOsc({ type: 'triangle', freq: 145, endFreq: 105, duration: 0.09, gain: 0.075 });
+        },
+        // 12. Aborted 3s core hold power-down
+        chargeCancel: () => {
+          playOsc({ type: 'sine', freq: 340, endFreq: 150, duration: 0.16, gain: 0.05 });
         }
       };
     })();
 
-    function toggleSoundFx() {
-      const next = !SoundFX.isEnabled();
-      SoundFX.setEnabled(next);
-      const icon = document.getElementById('sound-icon');
-      const btn = document.getElementById('btn-sound-toggle');
-      if (icon) {
-        icon.setAttribute('data-lucide', next ? 'volume-2' : 'volume-x');
+    function syncVolumeUI() {
+      const vol = SoundFX.isEnabled() ? SoundFX.getVolume() : 0;
+      const iconName = vol === 0 ? 'volume-x' : vol < 50 ? 'volume-1' : 'volume-2';
+
+      const headerIcon = document.getElementById('sound-icon');
+      const headerLabel = document.getElementById('header-volume-label');
+      const headerBtn = document.getElementById('btn-sound-toggle');
+      if (headerIcon) headerIcon.setAttribute('data-lucide', iconName);
+      if (headerLabel) headerLabel.textContent = `${vol}%`;
+      if (headerBtn) {
+        headerBtn.classList.toggle('text-cyan-sky', vol > 0);
+        headerBtn.classList.toggle('text-cyan-ice/50', vol === 0);
       }
-      if (btn) {
-        btn.classList.toggle('text-cyan-sky', next);
-        btn.classList.toggle('text-cyan-ice/50', !next);
+
+      const slider = document.getElementById('cfg-volume');
+      const valBadge = document.getElementById('cfg-volume-value');
+      const settingsIcon = document.getElementById('settings-volume-icon');
+      if (slider) {
+        slider.value = vol;
+        slider.style.setProperty('--vol-pct', `${vol}%`);
       }
+      if (valBadge) valBadge.textContent = `${vol}%`;
+      if (settingsIcon) settingsIcon.setAttribute('data-lucide', iconName);
+
       lucide.createIcons();
-      if (next) SoundFX.click();
+    }
+
+    function handleVolumeSliderInput(rawVal) {
+      const vol = Math.max(0, Math.min(100, parseInt(rawVal, 10) || 0));
+      SoundFX.setVolume(vol);
+      appState.apiConfig.volume = vol;
+      try {
+        localStorage.setItem('lhpic_solver_api_cfg', JSON.stringify(appState.apiConfig));
+      } catch (e) { /* ignore */ }
+    }
+
+    function toggleSoundFx() {
+      if (SoundFX.isEnabled()) {
+        SoundFX.setVolume(0);
+        appState.apiConfig.volume = 0;
+      } else {
+        const restore = SoundFX.getPrevVolume() || 80;
+        SoundFX.setVolume(restore);
+        appState.apiConfig.volume = restore;
+        SoundFX.click();
+      }
+      try {
+        localStorage.setItem('lhpic_solver_api_cfg', JSON.stringify(appState.apiConfig));
+      } catch (e) { /* ignore */ }
     }
 
     /* ============================================================================
@@ -1180,7 +1398,8 @@
         provider: 'groq',
         baseUrl: 'https://api.openai.com/v1',
         apiKey: '',
-        model: 'openai/gpt-oss-120b'
+        model: 'openai/gpt-oss-120b',
+        volume: 80
       }
     };
 
@@ -1379,7 +1598,7 @@
     }
 
     function updateHubDisplay(modeId) {
-      if (appState.isSwapping) return;
+      if (appState.isSwapping || hubHoldState.isHolding) return;
       const mode = PUZZLE_MODES.find(m => m.id === modeId);
       if (!mode) return;
 
@@ -1387,12 +1606,7 @@
       const iconSlot = document.getElementById('hub-icon-slot');
       const titleText = document.getElementById('hub-title-text');
       const subText = document.getElementById('hub-sub-text');
-      const pillText = document.getElementById('radial-pill-text');
       const isCreate = appState.appMode === 'create';
-
-      if (pillText) {
-        pillText.textContent = isCreate ? `Tạo đề ${mode.shortName}` : mode.pillText;
-      }
 
       if (appState.isShiftHeld && appState.currentView === 'home') {
         if (hub) hub.classList.add('is-shift-armed');
@@ -1415,17 +1629,219 @@
       if (subText) subText.textContent = isCreate ? 'CREATE · 07' : 'LHPIC · 07';
     }
 
-    function handleHubClick(event) {
+    function handleNextPageBlocked() {
+      const btn = document.getElementById('btn-next-page');
+      const label = document.getElementById('next-page-label');
+      if (!btn) return;
+      SoundFX.blocked();
+      btn.classList.remove('animate-blocked-shake');
+      void btn.offsetWidth;
+      btn.classList.add('animate-blocked-shake');
+      if (label) {
+        label.textContent = 'Chưa có trang kế';
+        clearTimeout(btn._resetTimer);
+        btn._resetTimer = setTimeout(() => {
+          label.textContent = 'Sang trang kế';
+        }, 1200);
+      }
+    }
+
+    /* ============================================================================
+       MOBILE 3-SECOND PRESS-AND-HOLD PROGRESSIVE CORE CHARGING (3000ms)
+       ============================================================================ */
+    const CHARGE_CIRCUMFERENCE = 383.27; // 2 * Math.PI * 61
+    let hubHoldState = {
+      isHolding: false,
+      startTime: 0,
+      rafId: null,
+      litSectors: new Set(),
+      neonTriggered: false,
+      convergeTriggered: false
+    };
+
+    function handleHubPointerDown(event) {
       if (appState.isSwapping) return;
+      if (event && event.button !== undefined && event.button !== 0) return;
+
+      // PC Shift + Click immediate trigger
       if ((event && event.shiftKey) || appState.isShiftHeld) {
         triggerModeSwapCinematic();
-      } else {
+        return;
+      }
+
+      // Start 3-second progressive hold charge (Mobile & Touch/Mouse Hold)
+      startHubHoldCharge();
+    }
+
+    function startHubHoldCharge() {
+      cancelHubHoldCharge(true);
+      hubHoldState.isHolding = true;
+      hubHoldState.startTime = performance.now();
+      hubHoldState.litSectors = new Set();
+      hubHoldState.neonTriggered = false;
+      hubHoldState.convergeTriggered = false;
+
+      const svg = document.getElementById('radial-wheel-svg');
+      const ring = document.getElementById('hub-charge-ring');
+      const titleText = document.getElementById('hub-title-text');
+      const subText = document.getElementById('hub-sub-text');
+
+      if (svg) {
+        svg.classList.remove('phase-ignite', 'phase-neon', 'phase-converge', 'phase-core-flash');
+        svg.classList.add('is-swapping', 'phase-ignite');
+      }
+      if (ring) {
+        ring.style.strokeDashoffset = String(CHARGE_CIRCUMFERENCE);
+        ring.classList.add('is-charging');
+      }
+      if (titleText) titleText.textContent = 'HOLD 3S';
+      if (subText) subText.textContent = '0%';
+
+      const sectors = Array.from(document.querySelectorAll('.wheel-sector'));
+      sectors.forEach(s => s.classList.remove('is-lit', 'is-hovered'));
+
+      function step(now) {
+        if (!hubHoldState.isHolding) return;
+        const elapsed = now - hubHoldState.startTime;
+        const progress = Math.min(1, elapsed / 3000);
+
+        // 1. Progressive clockwise dashed white circle around the core
+        if (ring) {
+          const offset = CHARGE_CIRCUMFERENCE * (1 - progress);
+          ring.style.strokeDashoffset = offset.toFixed(2);
+        }
+        if (subText && !hubHoldState.convergeTriggered) {
+          subText.textContent = `${Math.round(progress * 100)}%`;
+        }
+
+        // 2. Sequentially light up the 7 sectors in 7 colors across the first 2.1s
+        sectors.forEach((sec, idx) => {
+          const triggerAt = 240 + idx * 270; // 240ms .. 1860ms
+          if (elapsed >= triggerAt && !hubHoldState.litSectors.has(idx)) {
+            hubHoldState.litSectors.add(idx);
+            sec.classList.add('is-lit');
+            const dx = sec.dataset.dx || '0';
+            const dy = sec.dataset.dy || '0';
+            sec.style.setProperty('--sector-translate', `translate(${dx}px, ${dy}px)`);
+            SoundFX.chargeStep(idx);
+          }
+        });
+
+        // 3. At 2150ms: All 7 sectors shift to bright icy white-cyan neon
+        if (elapsed >= 2150 && !hubHoldState.neonTriggered) {
+          hubHoldState.neonTriggered = true;
+          if (svg) {
+            svg.classList.remove('phase-ignite');
+            svg.classList.add('phase-neon');
+          }
+          if (titleText) titleText.textContent = 'OVERDRIVE';
+          SoundFX.neonSurge();
+        }
+
+        // 4. At 2550ms: Sectors converge into the center core
+        if (elapsed >= 2550 && !hubHoldState.convergeTriggered) {
+          hubHoldState.convergeTriggered = true;
+          if (svg) {
+            svg.classList.remove('phase-neon');
+            svg.classList.add('phase-converge');
+          }
+          if (titleText) titleText.textContent = 'ABSORBING';
+        }
+
+        // 5. At 3000ms (3 seconds complete): Core flashes white & swaps mode!
+        if (progress >= 1) {
+          hubHoldState.isHolding = false;
+          if (ring) ring.classList.remove('is-charging');
+          completeCoreChargeSwap();
+          return;
+        }
+
+        hubHoldState.rafId = requestAnimationFrame(step);
+      }
+
+      hubHoldState.rafId = requestAnimationFrame(step);
+    }
+
+    function handleHubPointerUp(event) {
+      if (!hubHoldState.isHolding) return;
+      const elapsed = performance.now() - hubHoldState.startTime;
+      cancelHubHoldCharge(false);
+      // Quick tap (< 240ms) opens the currently active puzzle
+      if (elapsed < 240) {
         openHoveredPuzzle();
       }
     }
 
+    function handleHubPointerCancel() {
+      if (!hubHoldState.isHolding) return;
+      cancelHubHoldCharge(false);
+    }
+
+    function cancelHubHoldCharge(silent = false) {
+      if (hubHoldState.rafId) {
+        cancelAnimationFrame(hubHoldState.rafId);
+        hubHoldState.rafId = null;
+      }
+      const wasHolding = hubHoldState.isHolding;
+      hubHoldState.isHolding = false;
+      hubHoldState.litSectors.clear();
+
+      const svg = document.getElementById('radial-wheel-svg');
+      const ring = document.getElementById('hub-charge-ring');
+      if (ring) {
+        ring.classList.remove('is-charging');
+        ring.style.strokeDashoffset = String(CHARGE_CIRCUMFERENCE);
+      }
+      if (svg && !appState.isSwapping) {
+        svg.classList.remove('is-swapping', 'phase-ignite', 'phase-neon', 'phase-converge', 'phase-core-flash');
+      }
+      document.querySelectorAll('.wheel-sector').forEach(sec => {
+        sec.classList.remove('is-lit');
+        const active = sec.dataset.mode === appState.hoveredModeId;
+        const dx = sec.dataset.dx || '0';
+        const dy = sec.dataset.dy || '0';
+        sec.style.setProperty('--sector-translate', active ? `translate(${dx}px, ${dy}px)` : 'translate(0px, 0px)');
+      });
+
+      if (wasHolding && !silent) {
+        SoundFX.chargeCancel();
+        updateHubDisplay(appState.hoveredModeId || 'shikaku');
+      }
+    }
+
+    function completeCoreChargeSwap() {
+      appState.isSwapping = true;
+      const svg = document.getElementById('radial-wheel-svg');
+      const titleText = document.getElementById('hub-title-text');
+      const subText = document.getElementById('hub-sub-text');
+      const shockwave = document.getElementById('core-shockwave-ring');
+
+      appState.appMode = appState.appMode === 'solve' ? 'create' : 'solve';
+      if (svg) {
+        svg.classList.remove('phase-ignite', 'phase-neon', 'phase-converge');
+        svg.classList.add('is-swapping', 'phase-core-flash');
+      }
+      if (shockwave) {
+        shockwave.classList.remove('is-firing');
+        void shockwave.offsetWidth;
+        shockwave.classList.add('is-firing');
+      }
+      SoundFX.energyRelease();
+      if (titleText) titleText.textContent = appState.appMode === 'create' ? 'TẠO BÀI' : 'GIẢI TOÁN';
+      if (subText) subText.textContent = 'CORE READY';
+
+      setTimeout(() => {
+        if (svg) {
+          svg.classList.remove('is-swapping', 'phase-core-flash');
+        }
+        appState.isSwapping = false;
+        renderRadialWheel();
+      }, 340);
+    }
+
     function triggerModeSwapCinematic() {
       if (appState.isSwapping) return;
+      cancelHubHoldCharge(true);
       appState.isSwapping = true;
       appState.isShiftHeld = false;
 
@@ -1445,7 +1861,6 @@
       if (titleText) titleText.textContent = 'CHARGING';
       if (subText) subText.textContent = '0 / 7';
 
-      // Phase 1: Ignite all 7 sectors sequentially in 7 distinct colors with rising energy audio
       sectors.forEach((sec, idx) => {
         sec.classList.remove('is-lit', 'is-hovered');
         const dx = sec.dataset.dx || '0';
@@ -1458,7 +1873,6 @@
         }, idx * 72);
       });
 
-      // Phase 2: All 7 sectors shift to brilliant icy white-cyan neon
       setTimeout(() => {
         if (svg) {
           svg.classList.remove('phase-ignite');
@@ -1469,7 +1883,6 @@
         SoundFX.neonSurge();
       }, 540);
 
-      // Phase 3: Energy convergence — all 7 sectors merge into the center core
       setTimeout(() => {
         if (svg) {
           svg.classList.remove('phase-neon');
@@ -1478,39 +1891,104 @@
         if (titleText) titleText.textContent = 'ABSORBING';
       }, 840);
 
-      // Phase 4: Core charges up with radiant white light & fires shockwave + energy release sound
       setTimeout(() => {
-        appState.appMode = appState.appMode === 'solve' ? 'create' : 'solve';
-        if (svg) {
-          svg.classList.remove('phase-converge');
-          svg.classList.add('phase-core-flash');
-        }
-        if (shockwave) {
-          shockwave.classList.remove('is-firing');
-          void shockwave.offsetWidth;
-          shockwave.classList.add('is-firing');
-        }
-        SoundFX.energyRelease();
-        if (titleText) titleText.textContent = appState.appMode === 'create' ? 'TẠO BÀI' : 'GIẢI TOÁN';
-        if (subText) subText.textContent = 'CORE READY';
+        completeCoreChargeSwap();
       }, 1180);
-
-      // Phase 5: Release the 7 puzzle sectors back outward in the new mode
-      setTimeout(() => {
-        if (svg) {
-          svg.classList.remove('is-swapping', 'phase-core-flash');
-        }
-        appState.isSwapping = false;
-        renderRadialWheel();
-      }, 1480);
     }
 
     function openHoveredPuzzle() {
       navigateTo(appState.hoveredModeId || 'shikaku');
     }
 
+    /* ============================================================================
+       RESPONSIVE MOBILE BOTTOM-SHEET MANAGEMENT & ADAPTIVE CELL SCALING
+       ============================================================================ */
+    let activeMobileSheetKey = null;
+
+    function syncActionsContainerPlacement() {
+      const actionsRow = document.getElementById('workspace-actions-row');
+      const mobileSlot = document.getElementById('mobile-actions-slot');
+      const desktopSlot = document.getElementById('desktop-actions-slot');
+      if (!actionsRow || !mobileSlot || !desktopSlot) return;
+
+      const isMobile = window.innerWidth < 1024;
+      if (isMobile) {
+        if (!mobileSlot.contains(actionsRow)) {
+          actionsRow.className = 'grid grid-cols-3 gap-2';
+          mobileSlot.appendChild(actionsRow);
+        }
+      } else {
+        closeMobileSheet(true);
+        if (!desktopSlot.contains(actionsRow)) {
+          actionsRow.className = 'grid grid-cols-3 gap-2 pt-3 border-t border-[rgba(216,243,252,0.16)]';
+          desktopSlot.appendChild(actionsRow);
+        }
+      }
+    }
+
+    function openMobileSheet(key) {
+      const modal = document.getElementById('mobile-sheet-modal');
+      const sheetContent = document.getElementById('mobile-sheet-content');
+      const titleEl = document.getElementById('mobile-sheet-title');
+      const iconEl = document.getElementById('mobile-sheet-icon');
+      if (!modal || !sheetContent) return;
+
+      restoreMobileSheetBody();
+      activeMobileSheetKey = key;
+
+      const meta = {
+        controls: { title: 'Thiết lập tham số', icon: 'sliders', bodyId: 'body-controls' },
+        reasoning: { title: 'Phân tích tư duy thuật toán', icon: 'cpu', bodyId: 'body-reasoning' },
+        rules: { title: 'Tóm tắt luật chơi', icon: 'book-open', bodyId: 'body-rules' }
+      }[key];
+      if (!meta) return;
+
+      const bodyEl = document.getElementById(meta.bodyId);
+      if (bodyEl) {
+        sheetContent.appendChild(bodyEl);
+      }
+      if (titleEl) titleEl.textContent = meta.title;
+      if (iconEl) iconEl.setAttribute('data-lucide', meta.icon);
+
+      modal.classList.add('is-open');
+      lucide.createIcons();
+    }
+
+    function restoreMobileSheetBody() {
+      if (!activeMobileSheetKey) return;
+      const map = {
+        controls: { slotId: 'slot-controls', bodyId: 'body-controls' },
+        reasoning: { slotId: 'slot-reasoning', bodyId: 'body-reasoning' },
+        rules: { slotId: 'slot-rules', bodyId: 'body-rules' }
+      }[activeMobileSheetKey];
+
+      if (map) {
+        const slot = document.getElementById(map.slotId);
+        const body = document.getElementById(map.bodyId);
+        if (slot && body && !slot.contains(body)) {
+          slot.appendChild(body);
+        }
+      }
+      activeMobileSheetKey = null;
+    }
+
+    function closeMobileSheet(silent = false) {
+      const modal = document.getElementById('mobile-sheet-modal');
+      if (modal) modal.classList.remove('is-open');
+      restoreMobileSheetBody();
+    }
+
+    function getAdaptiveCellSize(cols, desktopPreferred, minPx = 28) {
+      const vw = window.innerWidth || 1024;
+      if (vw >= 640) return desktopPreferred;
+      const availableWidth = Math.max(240, vw - 64);
+      const fitted = Math.floor(availableWidth / Math.max(1, cols));
+      return Math.max(minPx, Math.min(desktopPreferred, fitted));
+    }
+
     function navigateTo(target) {
       stopHanoiPlayback();
+      closeMobileSheet(true);
       const homeView = document.getElementById('view-home');
       const wsView = document.getElementById('view-workspace');
       const backBtn = document.getElementById('btn-back-home');
@@ -1558,6 +2036,7 @@
       }
 
       renderWorkspaceActionButtons();
+      syncActionsContainerPlacement();
 
       const rulesEl = document.getElementById('puzzle-rules-list');
       rulesEl.innerHTML = mode.rules.map(r => `<li>${r}</li>`).join('');
@@ -1696,6 +2175,8 @@
           appState.apiConfig = { ...appState.apiConfig, ...parsed };
         }
       } catch (e) { /* ignore storage errors */ }
+      const savedVol = typeof appState.apiConfig.volume === 'number' ? appState.apiConfig.volume : 80;
+      SoundFX.setVolume(savedVol);
       updateHeaderModelDisplay();
     }
 
@@ -1716,6 +2197,8 @@
       document.getElementById('cfg-base-url').value = appState.apiConfig.baseUrl || '';
       document.getElementById('cfg-api-key').value = appState.apiConfig.apiKey || '';
       document.getElementById('cfg-model').value = appState.apiConfig.model || 'openai/gpt-oss-120b';
+      const vol = typeof appState.apiConfig.volume === 'number' ? appState.apiConfig.volume : SoundFX.getVolume();
+      SoundFX.setVolume(vol);
       selectApiProvider(appState.apiConfig.provider || 'groq', true);
       document.getElementById('connection-test-banner').classList.add('hidden');
       lucide.createIcons();
@@ -1775,6 +2258,12 @@
       appState.apiConfig.baseUrl = document.getElementById('cfg-base-url').value.trim();
       appState.apiConfig.apiKey = document.getElementById('cfg-api-key').value.trim();
       appState.apiConfig.model = document.getElementById('cfg-model').value.trim() || 'openai/gpt-oss-120b';
+      const slider = document.getElementById('cfg-volume');
+      if (slider) {
+        const vol = Math.max(0, Math.min(100, parseInt(slider.value, 10) || 0));
+        appState.apiConfig.volume = vol;
+        SoundFX.setVolume(vol);
+      }
       try {
         localStorage.setItem('lhpic_solver_api_cfg', JSON.stringify(appState.apiConfig));
       } catch (e) { /* ignore */ }
@@ -1941,8 +2430,11 @@
       cols: 5,
       clues: [],
       rectangles: [],
-      dragStart: null,
-      dragCurrent: null
+      anchorCell: null,
+      pointerDownCell: null,
+      dragCurrent: null,
+      isDragging: false,
+      didDragMove: false
     };
 
     function initShikaku() {
@@ -1961,7 +2453,7 @@
         </div>
         <p class="text-[11px] text-cyan-ice/85">${
           isCreate
-            ? 'Kéo chuột trên lưới để khoanh vùng hình chữ nhật (bấm vào vùng đã vẽ để xóa). Sau đó bấm Check hoặc Solve.'
+            ? 'Kéo chuột qua các ô HOẶC bấm ô góc 1 rồi bấm ô góc 2 để khoanh vùng (bấm vào vùng đã vẽ để xóa).'
             : 'Bấm vào từng ô trên lưới để nhập diện tích vùng chữ nhật (số nguyên dương).'
         }</p>
       `;
@@ -1989,6 +2481,11 @@
       const { rows, cols } = shikakuState;
       shikakuState.clues = Array.from({ length: rows }, () => Array(cols).fill(0));
       shikakuState.rectangles = [];
+      shikakuState.anchorCell = null;
+      shikakuState.pointerDownCell = null;
+      shikakuState.dragCurrent = null;
+      shikakuState.isDragging = false;
+      shikakuState.didDragMove = false;
       renderShikakuBoard();
     }
 
@@ -2071,8 +2568,11 @@
 
       shikakuState.clues = clues;
       shikakuState.rectangles = [];
-      shikakuState.dragStart = null;
+      shikakuState.anchorCell = null;
+      shikakuState.pointerDownCell = null;
       shikakuState.dragCurrent = null;
+      shikakuState.isDragging = false;
+      shikakuState.didDragMove = false;
       setStatusChip(`Đã tạo đề Shikaku ${rows}×${cols} (${rects.length} vùng)`, 'neutral');
       renderShikakuBoard();
     }
@@ -2131,6 +2631,11 @@
         [0, 2, 0, 3, 0]
       ];
       shikakuState.rectangles = [];
+      shikakuState.anchorCell = null;
+      shikakuState.pointerDownCell = null;
+      shikakuState.dragCurrent = null;
+      shikakuState.isDragging = false;
+      shikakuState.didDragMove = false;
       renderShikakuBoard();
     }
 
@@ -2141,52 +2646,152 @@
       renderShikakuBoard();
     }
 
-    function handleShikakuMouseDown(r, c) {
-      if (appState.appMode !== 'create') return;
-      const hitIdx = shikakuState.rectangles.findIndex(
-        rect => r >= rect.r1 && r <= rect.r2 && c >= rect.c1 && c <= rect.c2
-      );
-      if (hitIdx !== -1) {
-        shikakuState.rectangles.splice(hitIdx, 1);
-        renderShikakuBoard();
-        return;
-      }
-      shikakuState.dragStart = { r, c };
-      shikakuState.dragCurrent = { r, c };
-      renderShikakuBoard();
-    }
-
-    function handleShikakuMouseEnter(r, c) {
-      if (appState.appMode !== 'create' || !shikakuState.dragStart) return;
-      shikakuState.dragCurrent = { r, c };
-      renderShikakuBoard();
-    }
-
-    function finalizeShikakuDrag() {
-      if (appState.appMode !== 'create' || !shikakuState.dragStart || !shikakuState.dragCurrent) return;
-      const r1 = Math.min(shikakuState.dragStart.r, shikakuState.dragCurrent.r);
-      const r2 = Math.max(shikakuState.dragStart.r, shikakuState.dragCurrent.r);
-      const c1 = Math.min(shikakuState.dragStart.c, shikakuState.dragCurrent.c);
-      const c2 = Math.max(shikakuState.dragStart.c, shikakuState.dragCurrent.c);
-      shikakuState.dragStart = null;
-      shikakuState.dragCurrent = null;
+    function commitShikakuRectangle(cornerA, cornerB) {
+      const r1 = Math.min(cornerA.r, cornerB.r);
+      const r2 = Math.max(cornerA.r, cornerB.r);
+      const c1 = Math.min(cornerA.c, cornerB.c);
+      const c2 = Math.max(cornerA.c, cornerB.c);
 
       shikakuState.rectangles = shikakuState.rectangles.filter(
         rect => rect.r2 < r1 || rect.r1 > r2 || rect.c2 < c1 || rect.c1 > c2
       );
+      const usedColors = new Set(shikakuState.rectangles.map(r => r.colorIdx));
+      let nextColor = 0;
+      while (usedColors.has(nextColor)) nextColor++;
+
       shikakuState.rectangles.push({
         r1, c1, r2, c2,
         area: (r2 - r1 + 1) * (c2 - c1 + 1),
-        colorIdx: shikakuState.rectangles.length
+        colorIdx: nextColor
       });
-      renderShikakuBoard();
+      SoundFX.tap((r2 - r1 + c2 - c1) % 6);
+    }
+
+    function handleShikakuPointerDown(event, r, c) {
+      if (appState.appMode !== 'create') return;
+      if (event && event.button !== undefined && event.button !== 0) return;
+
+      // Case 1: User already clicked Corner 1 previously -> now clicking Corner 2 completes the rectangle
+      if (shikakuState.anchorCell) {
+        const cornerA = shikakuState.anchorCell;
+        shikakuState.anchorCell = null;
+        shikakuState.pointerDownCell = null;
+        shikakuState.dragCurrent = null;
+        shikakuState.isDragging = false;
+        shikakuState.didDragMove = false;
+        commitShikakuRectangle(cornerA, { r, c });
+        setStatusChip(`Đã khoanh vùng (${Math.abs(r - cornerA.r) + 1}×${Math.abs(c - cornerA.c) + 1})`, 'neutral');
+        renderShikakuBoard();
+        return;
+      }
+
+      // Case 2: Start new pointer interaction (either drag-to-select or click Corner 1)
+      shikakuState.pointerDownCell = { r, c };
+      shikakuState.dragCurrent = { r, c };
+      shikakuState.isDragging = true;
+      shikakuState.didDragMove = false;
+      updateShikakuPreviewHighlight();
+    }
+
+    function handleShikakuPointerMove(event) {
+      if (appState.appMode !== 'create') return;
+      const baseCorner = shikakuState.isDragging ? shikakuState.pointerDownCell : shikakuState.anchorCell;
+      if (!baseCorner) return;
+
+      const el = document.elementFromPoint(event.clientX, event.clientY);
+      const cellEl = el && el.closest ? el.closest('[data-shk-r]') : null;
+      if (!cellEl) return;
+
+      const r = parseInt(cellEl.dataset.shkR, 10);
+      const c = parseInt(cellEl.dataset.shkC, 10);
+      if (isNaN(r) || isNaN(c)) return;
+
+      if (shikakuState.isDragging && (r !== baseCorner.r || c !== baseCorner.c)) {
+        shikakuState.didDragMove = true;
+      }
+      if (!shikakuState.dragCurrent || shikakuState.dragCurrent.r !== r || shikakuState.dragCurrent.c !== c) {
+        shikakuState.dragCurrent = { r, c };
+        updateShikakuPreviewHighlight();
+      }
+    }
+
+    function handleShikakuPointerUp() {
+      if (appState.appMode !== 'create' || !shikakuState.isDragging) return;
+      const downCell = shikakuState.pointerDownCell;
+      const curCell = shikakuState.dragCurrent || downCell;
+      const wasDrag = shikakuState.didDragMove;
+
+      shikakuState.isDragging = false;
+      shikakuState.pointerDownCell = null;
+      shikakuState.didDragMove = false;
+
+      if (!downCell) return;
+
+      if (wasDrag) {
+        // Dragged across multiple cells -> finalize immediately
+        shikakuState.anchorCell = null;
+        shikakuState.dragCurrent = null;
+        commitShikakuRectangle(downCell, curCell);
+        setStatusChip(`Đã khoanh vùng (${Math.abs(curCell.r - downCell.r) + 1}×${Math.abs(curCell.c - downCell.c) + 1})`, 'neutral');
+        renderShikakuBoard();
+      } else {
+        // Single click/tap on (downCell.r, downCell.c)
+        const hitIdx = shikakuState.rectangles.findIndex(
+          rect => downCell.r >= rect.r1 && downCell.r <= rect.r2 && downCell.c >= rect.c1 && downCell.c <= rect.c2
+        );
+        if (hitIdx !== -1) {
+          // Clicking an existing rectangle removes it cleanly
+          shikakuState.rectangles.splice(hitIdx, 1);
+          shikakuState.anchorCell = null;
+          shikakuState.dragCurrent = null;
+          SoundFX.tap(0);
+          setStatusChip('Đã xóa vùng chữ nhật vừa chọn', 'neutral');
+          renderShikakuBoard();
+        } else {
+          // Arm Corner 1 so the next click on any cell (including same cell for 1×1) completes the region
+          shikakuState.anchorCell = { r: downCell.r, c: downCell.c };
+          shikakuState.dragCurrent = { r: downCell.r, c: downCell.c };
+          SoundFX.tap(2);
+          setStatusChip(`Góc 1: (${downCell.r + 1}, ${downCell.c + 1}) — bấm ô góc đối diện để chốt vùng`, 'neutral');
+          renderShikakuBoard();
+        }
+      }
+    }
+
+    function updateShikakuPreviewHighlight() {
+      const base = shikakuState.isDragging ? shikakuState.pointerDownCell : shikakuState.anchorCell;
+      const cur = shikakuState.dragCurrent || base;
+      const cells = document.querySelectorAll('[data-shk-r]');
+      if (!cells.length) return;
+
+      const box = base && cur ? {
+        r1: Math.min(base.r, cur.r),
+        r2: Math.max(base.r, cur.r),
+        c1: Math.min(base.c, cur.c),
+        c2: Math.max(base.c, cur.c)
+      } : null;
+
+      cells.forEach(cell => {
+        const r = parseInt(cell.dataset.shkR, 10);
+        const c = parseInt(cell.dataset.shkC, 10);
+        const inPreview = box && r >= box.r1 && r <= box.r2 && c >= box.c1 && c <= box.c2;
+        cell.classList.toggle('ring-2', !!inPreview);
+        cell.classList.toggle('ring-inset', !!inPreview);
+        cell.classList.toggle('ring-cyan-sky', !!inPreview);
+        if (inPreview) {
+          cell.style.backgroundColor = 'rgba(96, 193, 229, 0.34)';
+        } else if (cell.dataset.baseBg !== undefined) {
+          cell.style.backgroundColor = cell.dataset.baseBg;
+        }
+      });
     }
 
     function renderShikakuBoard() {
       const stage = document.getElementById('board-stage');
-      const { rows, cols, clues, rectangles, dragStart, dragCurrent } = shikakuState;
+      const { rows, cols, clues, rectangles, anchorCell, pointerDownCell, isDragging, dragCurrent } = shikakuState;
       const maxDim = Math.max(rows, cols);
-      const cellPx = maxDim > 14 ? 28 : maxDim > 10 ? 36 : maxDim > 7 ? 44 : 54;
+      const desktopCellPx = maxDim > 14 ? 28 : maxDim > 10 ? 36 : maxDim > 7 ? 44 : 54;
+      const cellPx = getAdaptiveCellSize(cols, desktopCellPx, 28);
       const isCreate = appState.appMode === 'create';
 
       const cellRectMap = Array.from({ length: rows }, () => Array(cols).fill(-1));
@@ -2198,19 +2803,19 @@
         }
       });
 
+      const activeBase = isDragging ? pointerDownCell : anchorCell;
       let dragBox = null;
-      if (dragStart && dragCurrent) {
+      if (activeBase && dragCurrent) {
         dragBox = {
-          r1: Math.min(dragStart.r, dragCurrent.r),
-          r2: Math.max(dragStart.r, dragCurrent.r),
-          c1: Math.min(dragStart.c, dragCurrent.c),
-          c2: Math.max(dragStart.c, dragCurrent.c)
+          r1: Math.min(activeBase.r, dragCurrent.r),
+          r2: Math.max(activeBase.r, dragCurrent.r),
+          c1: Math.min(activeBase.c, dragCurrent.c),
+          c2: Math.max(activeBase.c, dragCurrent.c)
         };
       }
 
       let html = `
-        <div onmouseup="finalizeShikakuDrag()" onmouseleave="finalizeShikakuDrag()"
-             class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/55 bg-navy-abyss select-none"
+        <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/55 bg-navy-abyss select-none touch-none"
              style="grid-template-columns: repeat(${cols}, ${cellPx}px);">
       `;
 
@@ -2219,7 +2824,8 @@
           const clue = clues[r][c];
           const rectIdx = cellRectMap[r][c];
           const inDrag = dragBox && r >= dragBox.r1 && r <= dragBox.r2 && c >= dragBox.c1 && c <= dragBox.c2;
-          let bgStyle = inDrag ? 'background-color: rgba(96, 193, 229, 0.32);' : '';
+          const isAnchor = anchorCell && anchorCell.r === r && anchorCell.c === c;
+          let baseBg = '';
           let revealCls = '';
           let delayStyle = '';
           let borderStyles = 'border-top: 1px solid rgba(216,243,252,0.18); border-left: 1px solid rgba(216,243,252,0.18);';
@@ -2228,7 +2834,7 @@
             const rect = rectangles[rectIdx];
             const pal = SHIKAKU_PALETTE[rect.colorIdx % SHIKAKU_PALETTE.length];
             const borderCol = rect.isValid === false ? '#D99B52' : pal.border;
-            bgStyle = `background-color: ${pal.bg};`;
+            baseBg = pal.bg;
             revealCls = 'cell-solve-reveal';
             delayStyle = `--cell-delay: ${(r * cols + c) * 14}ms;`;
             const topB = (r === rect.r1) ? `2px solid ${borderCol}` : '1px dashed rgba(216,243,252,0.24)';
@@ -2238,13 +2844,18 @@
             borderStyles = `border-top: ${topB}; border-left: ${leftB}; border-right: ${rightB}; border-bottom: ${botB};`;
           }
 
+          const effectiveBg = inDrag ? 'rgba(96, 193, 229, 0.34)' : baseBg;
+          const bgStyle = effectiveBg ? `background-color: ${effectiveBg};` : '';
+          const previewRing = inDrag ? 'ring-2 ring-inset ring-cyan-sky' : '';
+
           if (isCreate) {
             html += `
-              <div onmousedown="handleShikakuMouseDown(${r}, ${c})"
-                   onmouseenter="handleShikakuMouseEnter(${r}, ${c})"
+              <div data-shk-r="${r}" data-shk-c="${c}" data-base-bg="${baseBg}"
+                   onpointerdown="handleShikakuPointerDown(event, ${r}, ${c})"
                    style="width:${cellPx}px; height:${cellPx}px; ${bgStyle} ${borderStyles} ${delayStyle}"
-                   class="craft-transition relative flex items-center justify-center hover:bg-cobalt/20 cursor-crosshair font-mono tabular-nums ${cellPx < 36 ? 'text-xs' : 'text-base'} font-semibold text-white ${revealCls}">
+                   class="craft-transition relative flex items-center justify-center hover:bg-cobalt/20 cursor-crosshair font-mono tabular-nums ${cellPx < 36 ? 'text-xs' : 'text-base'} font-semibold text-white ${revealCls} ${previewRing}">
                 ${clue > 0 ? clue : ''}
+                ${isAnchor ? `<span class="absolute top-1 left-1 w-2 h-2 rounded-full bg-white"></span>` : ''}
               </div>
             `;
           } else {
@@ -2566,13 +3177,19 @@
       if (cIn) cIn.value = 5;
 
       const C = (down, across) => ({ type: 'clue', down, across });
-      const W = () => ({ type: 'white', value: 0, solved: 0 });
+      const W = () => ({ type: 'white', value: 0, solved: 0, checkState: null });
 
+      // Verified 5x5 Kakuro solution:
+      // Row 1: [9, 7] = 16
+      // Row 2: [8, 9, 2, 1] = 20
+      // Row 3: [6, 8, 9, 7] = 30
+      // Row 4: [6, 1] = 7
+      // Col 1: [9, 8, 6] = 23 | Col 2: [7, 9, 8, 6] = 30 | Col 3: [2, 9, 1] = 12 | Col 4: [1, 7] = 8
       kakuroState.grid = [
         [C(null, null), C(23, null), C(30, null), C(null, null), C(null, null)],
-        [C(null, 16),   W(),         W(),         C(17, null),   C(24, null)],
-        [C(null, 17),   W(),         W(),         W(),           W()],
-        [C(null, 35),   W(),         W(),         W(),           W()],
+        [C(null, 16),   W(),         W(),         C(12, null),   C(8, null)],
+        [C(null, 20),   W(),         W(),         W(),           W()],
+        [C(null, 30),   W(),         W(),         W(),           W()],
         [C(null, null), C(null, 7),  W(),         W(),           C(null, null)]
       ];
       renderKakuroBoard();
@@ -2623,7 +3240,8 @@
       const stage = document.getElementById('board-stage');
       const { rows, cols, grid } = kakuroState;
       const maxDim = Math.max(rows, cols);
-      const cellPx = maxDim > 14 ? 32 : maxDim > 10 ? 40 : maxDim > 7 ? 48 : 58;
+      const desktopCellPx = maxDim > 14 ? 32 : maxDim > 10 ? 40 : maxDim > 7 ? 48 : 58;
+      const cellPx = getAdaptiveCellSize(cols, desktopCellPx, 30);
 
       let html = `
         <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/55 bg-navy-abyss"
@@ -2678,10 +3296,14 @@
       const { rows, cols, grid } = kakuroState;
       const whiteCells = [];
       const whiteIndexMap = Array.from({ length: rows }, () => Array(cols).fill(-1));
+      const ignoreUserValues = appState.appMode === 'create';
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           if (grid[r][c].type === 'white') {
+            if (ignoreUserValues) {
+              grid[r][c].value = 0;
+            }
             whiteIndexMap[r][c] = whiteCells.length;
             whiteCells.push({ r, c, fixed: grid[r][c].value || 0 });
           }
@@ -3623,13 +4245,14 @@
           [4, 0, 0, 1]
         ];
       } else if (n === 6) {
+        // Verified valid 6x6 Sudoku (2x3 boxes)
         sudokuState.given = [
-          [0, 0, 3, 0, 1, 0],
-          [5, 6, 0, 3, 0, 0],
-          [0, 2, 0, 0, 4, 5],
-          [4, 5, 0, 0, 6, 0],
-          [0, 0, 5, 0, 3, 4],
-          [0, 4, 0, 2, 0, 0]
+          [0, 2, 0, 4, 0, 6],
+          [4, 0, 6, 0, 2, 0],
+          [0, 3, 0, 0, 6, 4],
+          [5, 6, 0, 0, 3, 0],
+          [0, 1, 0, 6, 0, 5],
+          [6, 0, 5, 0, 1, 0]
         ];
       } else {
         sudokuState.given = [
@@ -3664,7 +4287,8 @@
       const stage = document.getElementById('board-stage');
       const { size, given, solved } = sudokuState;
       const [br, bc] = getSudokuBoxDims(size);
-      const cellPx = size === 9 ? 42 : size === 6 ? 48 : 56;
+      const desktopCellPx = size === 9 ? 42 : size === 6 ? 48 : 56;
+      const cellPx = getAdaptiveCellSize(size, desktopCellPx, 32);
 
       let html = `
         <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/60 bg-navy-abyss"
@@ -3947,7 +4571,8 @@
       const stage = document.getElementById('board-stage');
       const { rows, cols, grid, solution } = lightsState;
       const maxDim = Math.max(rows, cols);
-      const cellPx = maxDim > 11 ? 30 : maxDim > 7 ? 42 : 54;
+      const desktopCellPx = maxDim > 11 ? 30 : maxDim > 7 ? 42 : 54;
+      const cellPx = getAdaptiveCellSize(cols, desktopCellPx, 26);
 
       let html = `
         <div class="inline-grid gap-1.5 p-3 rounded-2xl bg-navy-abyss hairline-border"
@@ -4275,7 +4900,8 @@
     function renderTakuzuBoard() {
       const stage = document.getElementById('board-stage');
       const { size, given, solved } = takuzuState;
-      const cellPx = size === 8 ? 44 : 54;
+      const desktopCellPx = size === 8 ? 44 : 54;
+      const cellPx = getAdaptiveCellSize(size, desktopCellPx, 34);
 
       let html = `
         <div class="inline-grid rounded-xl overflow-hidden border-2 border-cyan-ice/60 bg-navy-abyss"
@@ -4431,7 +5057,26 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadSettingsFromStorage();
       renderRadialWheel();
+      syncActionsContainerPlacement();
       lucide.createIcons();
+
+      // Global Shikaku pointer drag/move listeners
+      document.addEventListener('pointermove', handleShikakuPointerMove);
+      document.addEventListener('pointerup', handleShikakuPointerUp);
+
+      // Keep workspace actions and board sizing synchronized across desktop & mobile resize
+      window.addEventListener('resize', () => {
+        syncActionsContainerPlacement();
+        if (appState.currentView === 'workspace') {
+          switch (appState.currentMode) {
+            case 'shikaku': renderShikakuBoard(); break;
+            case 'kakuro': renderKakuroBoard(); break;
+            case 'sudoku': renderSudokuBoard(); break;
+            case 'lightsout': renderLightsOutBoard(); break;
+            case 'takuzu': renderTakuzuBoard(); break;
+          }
+        }
+      });
 
       // Unlock Web Audio context on first user pointer interaction
       document.addEventListener('pointerdown', () => SoundFX.unlock(), { once: true });
